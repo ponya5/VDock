@@ -45,6 +45,8 @@ export interface PairedDevice {
   ip: string
   named?: boolean
   current?: boolean
+  /** Coarse browser label ("Android phone"), kept when the user renames it. */
+  kind?: string
 }
 
 /** Devices signed in to this deck, most recently seen first; null when unavailable. */

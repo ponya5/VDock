@@ -7,6 +7,7 @@ from config import Config
 from models import Profile, Page, ProfileSettings, Scene, Button
 from utils import FileManager
 from auth import require_auth
+from services import profile_bundle
 
 logger = logging.getLogger('vdock')
 
@@ -253,6 +254,10 @@ def export_profile(profile_id):
     
     try:
         profile_data = FileManager.load_json(file_path)
+        # Uploaded images travel inside the file (DL-168).
+        assets = profile_bundle.collect_assets(profile_data)
+        if assets:
+            profile_data[profile_bundle.ASSETS_KEY] = assets
         return jsonify({'profile': profile_data, 'success': True})
     except Exception as e:
         return jsonify({'error': str(e), 'success': False}), 500
@@ -262,11 +267,18 @@ def export_profile(profile_id):
 @require_auth
 def import_profile():
     """Import a profile from JSON data."""
-    data = request.json
+    # Bundled images are base64 (DL-168): allow more than the global 16 MB.
+    request.max_content_length = 64 * 1024 * 1024
+    data = request.get_json(silent=True)
     
-    if not data or 'id' not in data:
+    if not isinstance(data, dict) or 'id' not in data:
         return jsonify({'error': 'Invalid profile data', 'success': False}), 400
     
+    try:
+        data = profile_bundle.restore_assets(data)
+    except ValueError as e:
+        return jsonify({'error': str(e), 'success': False}), 400
+
     try:
         # Generate new ID to avoid conflicts
         new_id = str(uuid.uuid4())

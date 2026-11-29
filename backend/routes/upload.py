@@ -1,5 +1,6 @@
 """File Upload Routes."""
 import logging
+import re
 import uuid
 
 from flask import Blueprint, jsonify, request, send_file
@@ -112,10 +113,24 @@ def upload_file():
     })
 
 
+# What /api/upload names files: <folder>/<uuid4 hex>.<ext>.
+_RANDOM_NAME = re.compile(r'^[a-z_]+/[0-9a-f]{32}\.[a-z0-9]+$')
+
+
 @upload_bp.route('/api/uploads/<path:filename>')
-@require_auth
 def serve_uploaded_file(filename):
-    """Serve an uploaded file."""
+    """Serve an uploaded file.
+
+    <img> and CSS url() send no bearer token, so with auth on every uploaded
+    avatar and background 401'd on phones (DL-168). Upload names are random
+    128-bit ids, so the URL itself is the secret; any other name needs a token.
+    """
+    if not _RANDOM_NAME.match(filename):
+        return require_auth(_send_upload)(filename)
+    return _send_upload(filename)
+
+
+def _send_upload(filename):
     # Containment via resolve(), not substring checks — percent-decoded
     # separators and '..' segments all collapse before this test runs.
     uploads_root = Config.UPLOADS_DIR.resolve()

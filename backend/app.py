@@ -552,7 +552,7 @@ def health_check():
 def serve_frontend(path):
     """Serve frontend files for the Electron app."""
     # Skip API routes
-    if path.startswith('api/') or path.startswith('avatars/'):
+    if path.startswith('api/'):
         return jsonify({'error': 'Not found'}), 404
 
     # Use absolute path resolution

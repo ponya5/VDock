@@ -107,6 +107,10 @@ def register(user_agent: str = '', ip: str = '', device_id: str = '') -> str:
         devices[device_id] = {
             'id': device_id,
             'label': known.get('label') or label_from_user_agent(user_agent),
+            # Browser storage is per origin: when the computer's address changes
+            # (phone hotspot) the same phone comes back with a new id. The kind
+            # lets it be offered its old name instead of typing one again.
+            'kind': known.get('kind') or label_from_user_agent(user_agent),
             'paired_at': known.get('paired_at', now),
             'last_seen': now,
             'ip': ip or '',

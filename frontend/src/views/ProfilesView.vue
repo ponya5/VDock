@@ -389,7 +389,9 @@ async function handleFileImport(event: Event) {
   try {
     const text = await file.text()
     const profileData = JSON.parse(text)
-    await profilesStore.importProfile(profileData)
+    const imported = await profilesStore.importProfile(profileData)
+    if (imported) notificationsStore.success('Profile imported', imported.name)
+    else notificationsStore.error('Import failed', 'The server rejected this profile file')
   } catch (err) {
     notificationsStore.error('Import failed', 'Invalid profile file format')
   }

@@ -317,7 +317,6 @@ onMounted(() => {
   width: 60px;
   height: 60px;
   border-radius: var(--radius-full);
-  overflow: hidden;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -342,6 +341,8 @@ onMounted(() => {
   width: 100%;
   height: 100%;
   object-fit: cover;
+  /* on the image, not overflow on the frame, so the GIF badge is not clipped */
+  border-radius: var(--radius-full);
 }
 
 .avatar-name {
