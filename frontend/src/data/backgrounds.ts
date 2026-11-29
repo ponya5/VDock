@@ -45,6 +45,7 @@ import SlicedWaves from '@/components/backgrounds/SlicedWaves.vue'
 import SoftAurora from '@/components/backgrounds/SoftAurora.vue'
 import Threads from '@/components/backgrounds/Threads.vue'
 import Topography from '@/components/backgrounds/Topography.vue'
+import { GridScan, NeonGlyphs, GradientASCII } from '@/components/backgrounds/reactbits'
 import WavesCanvas from '@/components/backgrounds/Waves.vue'
 import WebThreads from '@/components/backgrounds/WebThreads.vue'
 
@@ -149,6 +150,9 @@ export const BACKGROUNDS: readonly BackgroundOption[] = [
   { id: 'waves-canvas', label: 'Waves', group: 'animated', kind: 'component', component: WavesCanvas },
   { id: 'shape-grid', label: 'Shape Grid', group: 'animated', kind: 'component', component: ShapeGrid },
   { id: 'letter-glitch', label: 'Letter Glitch', group: 'animated', kind: 'component', component: LetterGlitch },
+  { id: 'grid-scan', label: 'Grid Scan', group: 'animated', kind: 'component', component: GridScan },
+  { id: 'neon-glyphs', label: 'Neon Glyphs', group: 'animated', kind: 'component', component: NeonGlyphs },
+  { id: 'gradient-ascii', label: 'Gradient ASCII', group: 'animated', kind: 'component', component: GradientASCII },
 ]
 
 const BY_ID = new Map(BACKGROUNDS.map(bg => [bg.id, bg]))
