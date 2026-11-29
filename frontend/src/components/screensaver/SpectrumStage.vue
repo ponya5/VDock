@@ -489,7 +489,7 @@ function media(action: string): void {
   border: none;
   background: rgba(255, 255, 255, 0.08);
   color: rgba(255, 255, 255, 0.85);
-  font-size: 15px;
+  font-size: 0.9375rem;
   display: grid;
   place-items: center;
   cursor: pointer;
@@ -506,7 +506,7 @@ function media(action: string): void {
   text-align: center;
   color: rgba(255, 255, 255, 0.6);
   font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
-  font-size: 12px;
+  font-size: 0.75rem;
   letter-spacing: 0.08em;
 }
 
