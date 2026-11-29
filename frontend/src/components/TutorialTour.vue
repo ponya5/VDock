@@ -42,6 +42,28 @@
             <FontAwesomeIcon :icon="app.icon" /> {{ app.label }}
           </button>
         </div>
+        <div
+          v-for="app in choiceApps"
+          :key="`choice-${app.id}`"
+          class="tour-choice"
+          role="radiogroup"
+          :aria-label="`When ${app.label} is in front, show`"
+          :data-testid="`tour-choice-${app.id}`"
+        >
+          <span class="tour-choice-label">When {{ app.label }} is in front, show</span>
+          <button
+            v-for="opt in SCENE_CHOICES"
+            :key="opt.value"
+            type="button"
+            role="radio"
+            class="tour-app"
+            :class="{ on: (tour.state.sceneChoice[app.id] ?? 'media') === opt.value }"
+            :aria-checked="(tour.state.sceneChoice[app.id] ?? 'media') === opt.value"
+            @click="tour.state.sceneChoice[app.id] = opt.value"
+          >
+            {{ opt.value === 'own' ? `${app.label} scene` : opt.label }}
+          </button>
+        </div>
         <div class="tour-actions">
           <button class="tour-btn ghost" data-testid="tour-skip" @click="tour.finish">Skip tour</button>
           <span class="tour-spacer"></span>
@@ -57,7 +79,7 @@
 import { computed, ref, watch, onMounted, onUnmounted, nextTick } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
 import { FontAwesomeIcon } from '@fortawesome/vue-fontawesome'
-import { useTutorial, TUTORIAL_STEPS } from '@/services/tutorial'
+import { useTutorial, TUTORIAL_STEPS, getsOwnScene } from '@/services/tutorial'
 import { TUTORIAL_APPS } from '@/data/tutorialApps'
 import { useSettingsStore } from '@/stores/settings'
 import { useDashboardStore } from '@/stores/dashboard'
@@ -77,11 +99,17 @@ const step = computed(() => tour.currentStep.value)
 const nextLabel = computed(() => {
   if (tour.isLast.value) return 'Done'
   if (step.value?.kind === 'apps') {
-    const n = tour.state.picked.length
+    const n = tour.state.picked.filter(getsOwnScene).length
     return n ? `Add ${n} & continue` : 'Continue'
   }
   return tour.isFirst.value ? 'Start' : 'Next'
 })
+// Ticked apps that can share the Media scene instead of getting their own (DL-170).
+const choiceApps = computed(() => TUTORIAL_APPS.filter(a => a.mediaChoice && tour.state.picked.includes(a.id)))
+const SCENE_CHOICES = [
+  { value: 'media', label: 'Media scene' },
+  { value: 'own', label: '' },
+] as const
 const bubbleEl = ref<HTMLElement | null>(null)
 const targetRect = ref<DOMRect | null>(null)
 const bubbleSize = ref({ w: 420, h: 240 })
@@ -516,6 +544,8 @@ const bubbleStyle = computed(() => {
 .tour-app.on { color: #fff; background: var(--color-primary, #4f8ef7); border-color: var(--color-primary, #4f8ef7); }
 .tour-app.included { cursor: default; opacity: 0.7; }
 .tour-app small { font-weight: 400; opacity: 0.8; }
+.tour-choice { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: -6px 0 16px; }
+.tour-choice-label { width: 100%; font-size: clamp(0.75rem, 1vw + 0.6rem, 0.85rem); opacity: 0.8; }
 @media (max-width: 480px) {
   .tour-bubble { padding: 14px 14px; }
   .tour-title { font-size: 1.15rem; }

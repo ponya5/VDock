@@ -8,6 +8,8 @@ export interface TutorialApp {
   /** appTemplates id, or 'starter:<exe>' for an app with a starter kit. */
   source: string
   icon: [string, string]
+  /** Ask whether it gets its own scene or uses the Media scene (DL-170). */
+  mediaChoice?: true
 }
 
 export const TUTORIAL_APPS: TutorialApp[] = [
@@ -19,7 +21,7 @@ export const TUTORIAL_APPS: TutorialApp[] = [
   { id: 'chatgpt', label: 'ChatGPT', source: 'chatgpt', icon: ['fas', 'robot'] },
   { id: 'github', label: 'GitHub', source: 'github', icon: ['fab', 'github'] },
   { id: 'figma', label: 'Figma', source: 'figma', icon: ['fab', 'figma'] },
-  { id: 'spotify', label: 'Spotify', source: 'starter:spotify', icon: ['fab', 'spotify'] },
+  { id: 'spotify', label: 'Spotify', source: 'starter:spotify', icon: ['fab', 'spotify'], mediaChoice: true },
 ]
 
 export function findTemplate(id: string): AppTemplate | undefined {

@@ -1,6 +1,7 @@
 import type { AppShortcut } from '@/api/appProfiles'
 import type { Button, Page, Scene } from '@/types'
-import { useAppIntegrations, setAppIntegrations } from '@/composables/useAppIntegrations'
+import { useAppIntegrations, setAppIntegrations, setAutoSceneSwitching } from '@/composables/useAppIntegrations'
+import { exeKey } from '@/utils/appExe'
 import { useDashboardStore } from '@/stores/dashboard'
 import { fetchAppProfiles, hasAppShortcuts, topAppShortcuts } from '@/api/appProfiles'
 import { presetRegistry, presetToButton } from '@/data/presets'
@@ -12,6 +13,24 @@ export function getAppScene(appExe: string): string {
   const id = useAppIntegrations().value.find(i => i.appExe === appExe)?.sceneId || ''
   const scenes = useDashboardStore().currentProfile?.scenes
   return id && scenes && !scenes.some(s => s.id === id) ? '' : id
+}
+
+/**
+ * Point every integration for this app (any exe spelling: 'Spotify.app',
+ * 'spotify') at `sceneId`, adding one when there is none, and turn auto scene
+ * switching on: the caller just asked for the app to switch scenes (DL-170).
+ */
+export function linkAppScene(appExe: string, appName: string, sceneId: string): void {
+  const key = exeKey(appExe)
+  let found = false
+  const next = useAppIntegrations().value.map(i => {
+    if (exeKey(i.appExe) !== key) return i
+    found = true
+    return { ...i, sceneId, enabled: true }
+  })
+  if (!found) next.push({ appExe, appName, enabled: true, sceneId, autoCreateScene: false })
+  setAppIntegrations(next)
+  if (sceneId) setAutoSceneSwitching(true)
 }
 
 /** A hotkey button for a known app shortcut, placed on a 5-column grid by index. */

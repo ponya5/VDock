@@ -3,7 +3,8 @@ import { useSettingsStore } from '@/stores/settings'
 import { useDashboardStore } from '@/stores/dashboard'
 import { TUTORIAL_APPS, findTemplate } from '@/data/tutorialApps'
 import { addTemplateScene } from '@/composables/useTemplateScenes'
-import { ensureSceneForApp } from '@/composables/useAppShortcutScenes'
+import { ensureSceneForApp, linkAppScene } from '@/composables/useAppShortcutScenes'
+import { exeKey } from '@/utils/appExe'
 
 /**
  * First-run bubble tutorial. A small reactive store so DashboardView
@@ -113,9 +114,15 @@ interface TutorialState {
   stepIndex: number
   /** TUTORIAL_APPS ids ticked in the "What do you use?" step. */
   picked: string[]
+  /** For apps with `mediaChoice`: switch to the Media scene or the app's own (DL-170). */
+  sceneChoice: Record<string, 'media' | 'own'>
 }
 
-const state = reactive<TutorialState>({ active: false, stepIndex: 0, picked: [] })
+const state = reactive<TutorialState>({ active: false, stepIndex: 0, picked: [], sceneChoice: {} })
+
+/** Whether a ticked app will get a scene of its own. */
+export const getsOwnScene = (id: string) =>
+  !TUTORIAL_APPS.find(a => a.id === id)?.mediaChoice || state.sceneChoice[id] === 'own'
 
 /** Adds a scene for each ticked app that has none yet; returns how many were added. */
 async function applyPickedApps(): Promise<number> {
@@ -126,6 +133,22 @@ async function applyPickedApps(): Promise<number> {
   for (const id of picked) {
     const app = TUTORIAL_APPS.find(a => a.id === id)
     if (!app) continue
+    if (app.mediaChoice) {
+      const exe = app.source.replace('starter:', '')
+      if (!getsOwnScene(id)) {
+        const media = profile.scenes.find(sc => sc.isDefault) ?? profile.scenes.find(sc => sc.name === 'Media')
+        if (media) linkAppScene(exe, app.label, media.id)
+        continue
+      }
+      let own = profile.scenes.find(sc => exeKey(sc.triggeredByApp) === exeKey(exe))
+      if (!own) {
+        linkAppScene(exe, app.label, '') // else ensureSceneForApp hands back the linked Media scene
+        own = (await ensureSceneForApp(exe, app.label)) ?? undefined
+        if (own) added++
+      }
+      if (own) linkAppScene(exe, app.label, own.id)
+      continue
+    }
     const exists = profile.scenes.some(sc => sc.appId === app.id || sc.triggeredByApp === app.source.replace('starter:', ''))
     if (exists) continue
     if (app.source.startsWith('starter:')) {
@@ -169,6 +192,7 @@ export function useTutorial() {
     state.active = false
     state.stepIndex = 0
     state.picked = [] // skipping adds nothing
+    state.sceneChoice = {}
     // Persisted server-side boolean + legacy localStorage marker.
     useSettingsStore().tutorialCompleted = true
     localStorage.setItem(TUTORIAL_DONE_KEY, '1')
