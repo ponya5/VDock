@@ -137,7 +137,7 @@ def test_auto_gain_makes_bars_independent_of_volume():
     loud_bars = _agc_values(song)
     quiet_bars = _agc_values(quiet)
     assert loud_bars == quiet_bars
-    assert max(loud_bars) > 80          # the loudest band still reaches high
+    assert max(loud_bars) > 60          # the loudest band still reaches high (DL-172)
     assert loud_bars[1] > loud_bars[3]  # and the shape is preserved
 
 
@@ -154,12 +154,12 @@ def test_auto_gain_reference_is_a_db_envelope():
 
 def test_auto_gain_lifts_the_groove_not_just_the_peaks():
     # A steady groove with an occasional drum hit 12 dB above it: the
-    # groove must still fill most of the bar, the hit reaches the top.
+    # groove must still fill over half the bar, the hit spikes well above it.
     groove = [0.02] * spec.NUM_BANDS
     hit = [0.08] * spec.NUM_BANDS
     chunks = ([groove] * 10 + [hit]) * 12 + [groove] * 3
-    assert min(_agc_values(chunks)) > 70
-    assert min(_agc_values(chunks[:-3])) == 100
+    assert min(_agc_values(chunks)) > 50  # DL-172: groove sits ~55-60, not pinned near the top
+    assert min(_agc_values(chunks[:-3])) > 80  # hits still spike well above the groove
 
 
 def test_auto_gain_boost_is_capped_below_the_floor():

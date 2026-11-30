@@ -64,7 +64,7 @@ BAND_DECAY = 0.70
 # The reference is a dB envelope that follows the song's *typical* loudness
 # (AGC_ATTACK_S up, AGC_RELEASE_S down), not a max-hold: a max-hold parked
 # on the biggest drum hit and left the groove in the bottom third. The
-# groove now sits around AGC_TARGET_DB (≈ 90 after BAND_CURVE) and hits
+# groove now sits around AGC_TARGET_DB (groove ≈ 60 after BAND_CURVE, DL-172) and hits
 # above it clip to 100. Per-band amplitudes are single-bin peaks, so real
 # music's loudest band sits around -40 dBFS at full app volume; AGC_FLOOR_DB
 # caps the boost low enough to still cover an app turned down to ~10%.
@@ -72,7 +72,7 @@ BAND_DECAY = 0.70
 AGC_ATTACK_S = 0.3
 AGC_RELEASE_S = 3.0
 AGC_FLOOR_DB = -65.0
-AGC_TARGET_DB = -1.5
+AGC_TARGET_DB = -10.0
 # Music's spectrum falls off toward the sub-bass and the treble, so against
 # one shared reference the outer bands barely move. Each band also tracks
 # its own typical level (slow envelope); the final reference blends the two
