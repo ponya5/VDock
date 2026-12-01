@@ -1,7 +1,7 @@
 {
   "id": "dev-cursor-ai",
-  "name": "Cursor AI",
-  "description": "Agent prompts, reviews, commits and inline edits for Cursor \u2014 laid out the same way as the Claude Code deck.",
+  "name": "Grok Build AI",
+  "description": "Agent prompts, reviews, commits and inline edits for Grok Build \u2014 laid out the same way as the Claude Code deck.",
   "icon": "fa-wand-magic-sparkles",
   "color": "#6b7280",
   "category": "development",
@@ -10,7 +10,7 @@
   "pages": [
     {
       "id": "page-dev-cursor-ai",
-      "name": "Cursor AI",
+      "name": "Grok Build AI",
       "grid_config": {
         "rows": 4,
         "cols": 5
@@ -43,7 +43,7 @@
             "config": {}
           },
           "secondary_label": "Ctrl+Shift+L",
-          "tooltip": "Open a fresh Cursor agent chat"
+          "tooltip": "Open a fresh Grok Build agent chat"
         },
         {
           "id": "btn-cursor_prompt-0-1",

@@ -512,7 +512,7 @@ _FRIENDLY_HOST_NAMES = {
     'windowsterminal.exe': 'Windows Terminal',
     'conhost.exe': 'Console',
     'openconsole.exe': 'Console',
-    'cursor.exe': 'Cursor',
+    'cursor.exe': 'Grok Build',
     'code.exe': 'VS Code',
     'code - insiders.exe': 'VS Code Insiders',
     'windsurf.exe': 'Windsurf',

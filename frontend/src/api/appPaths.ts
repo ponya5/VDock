@@ -54,7 +54,7 @@ export async function probeAppPath(key: string): Promise<string | null> {
  */
 export const launchApps: { key: string; label: string }[] = [
   { key: 'antigravity', label: 'Antigravity' },
-  { key: 'cursor', label: 'Cursor' },
+  { key: 'cursor', label: 'Grok Build' },
   { key: 'code', label: 'VS Code' },
   { key: 'codium', label: 'VSCodium' },
   { key: 'windsurf', label: 'Windsurf' },

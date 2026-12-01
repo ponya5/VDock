@@ -123,7 +123,7 @@ async function runSelfTest() {
       <div class="mcp-body">
         <p class="mcp-lead">
           <strong>Model Context Protocol</strong> is the standard AI agents use to call tools.
-          With this enabled, VDock itself becomes a local tool server — agents like Cursor or
+          With this enabled, VDock itself becomes a local tool server — agents like Grok Build or
           Claude Desktop can press deck buttons, switch scenes, push notifications and read
           what's playing, straight from a chat.
         </p>
@@ -140,8 +140,8 @@ async function runSelfTest() {
           <h3>Connect a client</h3>
           <div class="mcp-snippet-block">
             <div class="mcp-snippet-head">
-              <span>Cursor — <code class="mcp-inline">.cursor/mcp.json</code></span>
-              <button type="button" class="btn quiet sm" @click="copySnippet(cursorConfig, 'Cursor config')">
+              <span>Grok Build — <code class="mcp-inline">.cursor/mcp.json</code></span>
+              <button type="button" class="btn quiet sm" @click="copySnippet(cursorConfig, 'Grok Build config')">
                 <FontAwesomeIcon :icon="['fas', 'copy']" /> Copy
               </button>
             </div>

@@ -66,8 +66,8 @@ export const SECTIONS: SettingsSection[] = [
     id: 'agents', name: 'Agents & automation', icon: ['fas', 'robot'], tour: 'nav-integration',
     pages: [
       { id: 'scenes', name: 'Apps & scenes', title: 'Apps & scenes', blurb: 'Pick the apps you use and the deck switches to their buttons when you open them. Scene order, auto switching and the apps VDock sees running.', panels: ['SceneSwitchingPanel'], anchors: ['scene-order', 'auto-switch', 'running-apps'] },
-      { id: 'templates', name: 'Scene templates', title: 'Scene templates', blurb: 'Add ready-made scenes for the apps and tools you use: Claude Code, Cursor, GitHub, media and more.', panels: ['TemplatesPanel'], anchors: [], tour: 'nav-templates' },
-      { id: 'alerts', name: 'AI agents', title: 'AI agents', blurb: 'Know when Claude, Cursor or Codex needs you, and let agents press deck keys.', panels: ['AgentAlertsPanel', 'McpPanel', 'NotificationsPanel'], anchors: ['agent-alerts', 'mac-accessibility', 'mcp-server', 'notifications'] },
+      { id: 'templates', name: 'Scene templates', title: 'Scene templates', blurb: 'Add ready-made scenes for the apps and tools you use: Claude Code, Grok Build, GitHub, media and more.', panels: ['TemplatesPanel'], anchors: [], tour: 'nav-templates' },
+      { id: 'alerts', name: 'AI agents', title: 'AI agents', blurb: 'Know when Claude, Grok Build or Codex needs you, and let agents press deck keys.', panels: ['AgentAlertsPanel', 'McpPanel', 'NotificationsPanel'], anchors: ['agent-alerts', 'mac-accessibility', 'mcp-server', 'notifications'] },
       { id: 'triggers', name: 'Automation', title: 'Automation', blurb: 'Do things on their own: when a time comes, an app opens, an agent needs you or a script calls in, VDock switches scene, shows a notification or runs an action.', panels: ['TriggersPanel'], anchors: [], autosaves: true },
       { id: 'accounts', name: 'Accounts & keys', title: 'Accounts & keys', blurb: 'Which keys and tools VDock can use, and where to add them. All optional.', panels: ['AccountsPanel'], anchors: ['accounts', 'tools'], autosaves: true },
     ],

@@ -147,14 +147,14 @@ def cursor_deck() -> Dict[str, Any]:
         return {'text': text}
 
     return template(
-        'dev-cursor-ai', 'Cursor AI', 'Agent prompts, reviews, commits and '
-        'inline edits for Cursor — laid out the same way as the Claude Code '
+        'dev-cursor-ai', 'Grok Build AI', 'Agent prompts, reviews, commits and '
+        'inline edits for Grok Build — laid out the same way as the Claude Code '
         'deck.', 'fa-wand-magic-sparkles', CURSOR,
         triggered_by='Cursor.exe',
         buttons=[
             button(0, 0, 'New Agent', 'plus', 'cursor_new_chat', {},
                    secondary='Ctrl+Shift+L', colour=cursor_purple,
-                   tooltip='Open a fresh Cursor agent chat'),
+                   tooltip='Open a fresh Grok Build agent chat'),
             button(0, 1, 'Review', 'magnifying-glass', 'cursor_prompt',
                    prompt('Review the current changes for correctness, edge '
                           'cases and style. List concrete issues.'),

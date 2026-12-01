@@ -106,7 +106,7 @@ const attention = computed<AttentionItem[]>(() => {
     items.push({
       id: 'mac-accessibility',
       title: 'macOS is blocking VDock from pressing keys',
-      detail: `Claude Code, Cursor and shortcut buttons can't type until you turn on "${accessibilityApp.value || 'VDock'}" under Accessibility.`,
+      detail: `Claude Code, Grok Build and shortcut buttons can't type until you turn on "${accessibilityApp.value || 'VDock'}" under Accessibility.`,
       action: 'Fix it',
       target: { section: 'agents', page: 'alerts', anchor: 'mac-accessibility' },
     })

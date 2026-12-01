@@ -205,7 +205,7 @@ const features: GuideFeature[] = [
       '<strong>Phone = a remote</strong> — a portrait grid sized for your thumb, a Claude Code console, and an approval remote: approve or deny a waiting agent from the couch.',
       '<strong>Tablet = a full deck</strong> — portrait and landscape grids, editing on the device, and the screen stays awake.',
       '<strong>Landscape phones</strong> get a slim header and a compact scene rail that can auto-hide; swipe left and right to change scenes.',
-      '<strong>Follows your work</strong> — auto scene switching works on the phone too: bring Cursor forward on the PC and the phone jumps to the Cursor scene.',
+      '<strong>Follows your work</strong> — auto scene switching works on the phone too: bring Grok Build forward on the PC and the phone jumps to the Grok Build scene.',
       '<strong>Per device</strong> — Day mode, touch size and menu toggles are set on each phone, so the panel and your phone can look different.',
       '<strong>Stays in sync</strong> — reconnects on its own, resumes on the right scene, and edits on one device show up on every other.',
     ],
@@ -219,7 +219,7 @@ const features: GuideFeature[] = [
     title: 'Scenes & Profiles',
     tagline: 'A deck per context',
     body: [
-      'A <strong>scene</strong> is a screen of buttons — Media, Cursor, Claude Code, Websites. The pills in the header switch between them; in edit mode the <strong>+</strong> adds a new one. A live dot on a pill means that app is running.',
+      'A <strong>scene</strong> is a screen of buttons — Media, Grok Build, Claude Code, Websites. The pills in the header switch between them; in edit mode the <strong>+</strong> adds a new one. A live dot on a pill means that app is running.',
       'Each scene has its own name, icon, accent color, grid size and button set. A scene can also be <em>app-linked</em>: VDock switches to it when that app comes to the front (see Integrations). Change the order of the pills from the scene editor.',
       '<strong>Profiles</strong> are whole decks — separate button sets you can swap from the Profiles page, duplicate, or export.',
     ],
@@ -233,7 +233,7 @@ const features: GuideFeature[] = [
     title: 'App Templates',
     tagline: 'Ready-made scenes for the tools you use',
     body: [
-      'Start from a template instead of a blank grid. Claude Code, Claude Cowork, Cursor, VS Code, JetBrains, GitHub, OBS, Spotify, ChatGPT, Figma, n8n and dozens more come with sensible buttons.',
+      'Start from a template instead of a blank grid. Claude Code, Claude Cowork, Grok Build, VS Code, JetBrains, GitHub, OBS, Spotify, ChatGPT, Figma, n8n and dozens more come with sensible buttons.',
       'The first-run tour asks which apps you use and builds a scene for each. Later, turning an app on in <strong>Agents &amp; automation → Apps &amp; scenes</strong> asks before it adds a scene, pre-filled with that app’s shortcuts when VDock knows them.',
       'The <strong>GitHub</strong> scene drives the <code>gh</code> CLI: open PRs, review requests, CI, PR checks, issues, runs and “rerun failed”.',
     ],
@@ -296,7 +296,7 @@ const features: GuideFeature[] = [
       'Choose <strong>Robot buddy</strong> as the screensaver type and Wingy takes one half of the screen, with a big clock on the other. Wingy shows what the PC is doing:',
     ],
     points: [
-      '<strong>Coding agents</strong> — types along on a laptop while Claude Code or Cursor works, waves a phone at you when the agent waits, and celebrates with a party hat when it’s done.',
+      '<strong>Coding agents</strong> — types along on a laptop while Claude Code or Grok Build works, waves a phone at you when the agent waits, and celebrates with a party hat when it’s done.',
       '<strong>Music</strong> — puts on headphones and dances, in time with the beat.',
       '<strong>System load</strong> — sweats through CPU spikes and complains about a low battery.',
       '<strong>Time &amp; weather</strong> — morning coffee, sleepy nights, sunglasses on sunny days.',
@@ -313,7 +313,7 @@ const features: GuideFeature[] = [
     title: 'Agent Awareness',
     tagline: 'See what your agents need',
     body: [
-      'AI coding scenes (Claude Code, Cursor, Codex, Devin, Copilot…) open with a <strong>status tile</strong> — READY, WORKING or WAITING — next to the session picker and one-tap actions like Submit, Continue, Mode, New Session and Compact, sent straight into the running session.',
+      'AI coding scenes (Claude Code, Grok Build, Codex, Devin, Copilot…) open with a <strong>status tile</strong> — READY, WORKING or WAITING — next to the session picker and one-tap actions like Submit, Continue, Mode, New Session and Compact, sent straight into the running session.',
       'Flip between <strong>Groups</strong> and <strong>All</strong>: Groups sorts the buttons into a sidebar (Session, Review &amp; Ship, Mode &amp; Model, Context); All shows them in one grid.',
       'When an agent needs you, a <strong>waiting bar</strong> appears at the bottom with <strong>Snooze</strong> and <strong>Dismiss</strong>, and a toast follows each state change. Set the snooze length, or turn Snooze off, in <strong>Agents &amp; automation → Alerts</strong>.',
       'VDock focuses the session’s window before it types, so keystrokes never land in the wrong place.',
@@ -339,7 +339,7 @@ const features: GuideFeature[] = [
     title: 'MCP Server',
     tagline: 'Agents drive the deck back',
     body: [
-      'VDock runs a local <strong>MCP server</strong> — the same protocol Cursor, Claude and Windsurf speak — so agents can press deck buttons, switch scenes, read what’s playing, set the volume, or push a notification.',
+      'VDock runs a local <strong>MCP server</strong> — the same protocol Grok Build, Claude and Windsurf speak — so agents can press deck buttons, switch scenes, read what’s playing, set the volume, or push a notification.',
       'Enable it in <strong>Settings → Agents &amp; automation → MCP server</strong>, then point your agent at the endpoint. The <strong>Help &amp; test</strong> button in that section has copy-paste config blocks for each client and a one-click self-test.',
     ],
     code: `// .cursor/mcp.json (or claude mcp add --transport http)
@@ -354,7 +354,7 @@ const features: GuideFeature[] = [
     title: 'Integrations & Triggers',
     tagline: 'The deck reacts on its own',
     body: [
-      '<strong>Auto scene switching</strong> watches the app in front: bring Cursor forward and its scene appears, on the panel and on your phone. Pick the apps and their scenes under <strong>Agents &amp; automation → Apps &amp; scenes</strong>; a link to a deleted scene repairs itself.',
+      '<strong>Auto scene switching</strong> watches the app in front: bring Grok Build forward and its scene appears, on the panel and on your phone. Pick the apps and their scenes under <strong>Agents &amp; automation → Apps &amp; scenes</strong>; a link to a deleted scene repairs itself.',
       '<strong>Triggers</strong> fire actions without a tap — on a schedule, when an app launches, when an agent finishes, or when a webhook arrives. Each trigger pairs an event with any deck action.',
       '<strong>Agent alerts</strong> tune how the waiting glow appears: banner, chips, dock — pick what you notice.',
     ],

@@ -64,13 +64,13 @@ CURSOR_COMMANDS: Tuple[Command, ...] = (
         target_exes=CURSOR_EXES,
     ),
     Command(
-        id='cursor_chat', label='Cursor Chat',
-        description='Open the Cursor AI chat pane.',
+        id='cursor_chat', label='Grok Build Chat',
+        description='Open the Grok Build AI chat pane.',
         keys=('ctrl', 'l'), icon='comments',
         keywords=('cursor', 'chat', 'ai', 'ask'), target_exes=CURSOR_EXES,
     ),
     Command(
-        id='cursor_composer', label='Cursor Composer',
+        id='cursor_composer', label='Grok Build Composer',
         description='Open Composer for multi-file edits.',
         keys=('ctrl', 'i'), icon='wand-magic-sparkles',
         keywords=('cursor', 'composer', 'agent', 'multi-file'),
@@ -83,7 +83,7 @@ CURSOR_COMMANDS: Tuple[Command, ...] = (
         keywords=('cursor', 'composer', 'fullscreen'), target_exes=CURSOR_EXES,
     ),
     Command(
-        id='cursor_inline_edit', label='Cursor Inline Edit',
+        id='cursor_inline_edit', label='Grok Build Inline Edit',
         description='Edit the selection in place with AI.',
         keys=('ctrl', 'k'), icon='pen',
         keywords=('cursor', 'edit', 'inline', 'k'), target_exes=CURSOR_EXES,
@@ -142,7 +142,7 @@ CURSOR_COMMANDS: Tuple[Command, ...] = (
 )
 
 CURSOR_PROFILE = AppProfile(
-    id='cursor', label='Cursor', exes=CURSOR_EXES,
+    id='cursor', label='Grok Build', exes=CURSOR_EXES,
     commands=CURSOR_COMMANDS, kind='editor',
     status_source='cursor',
     # Cursor's hooks cannot report a pending approval, so there is no

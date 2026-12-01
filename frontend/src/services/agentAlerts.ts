@@ -45,7 +45,7 @@ let initialized = false
 
 const SOURCE_LABELS: Record<string, string> = {
   claude: 'Claude Code',
-  cursor: 'Cursor',
+  cursor: 'Grok Build',
   devin: 'Devin',
   antigravity: 'Antigravity',
   codex: 'Codex',

@@ -599,7 +599,7 @@ function resetScreensaverWidgets() {
 }
 
 const ROBOT_REACT_GROUPS = [
-  { key: 'agent', label: 'coding agents', blurb: 'Claude Code / Cursor working, waiting for you, done.' },
+  { key: 'agent', label: 'coding agents', blurb: 'Claude Code / Grok Build working, waiting for you, done.' },
   { key: 'music', label: 'music', blurb: 'Headphones and dancing while something plays.' },
   { key: 'system', label: 'system load', blurb: 'CPU spikes and low battery.' },
   { key: 'ambient', label: 'time & weather', blurb: 'Morning coffee, sleepy nights, sunglasses on sunny days.' },

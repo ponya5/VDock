@@ -357,7 +357,7 @@ def test_missing_window_message_points_at_the_template_card(mocker):
     assert result['success'] is False
     assert 'cursor.exe' in result['message']
     # The editor_label turns the pointer into "the Cursor template card".
-    assert 'Cursor' in result['message']
+    assert 'Grok Build' in result['message']
     assert 'template card' in result['message']
     assert 'gear' in result['message']
     assert result['details']

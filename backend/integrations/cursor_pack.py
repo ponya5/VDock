@@ -16,9 +16,9 @@ class Plugin(KeystrokeEditorPlugin):
     plugin_id = 'cursor'
     plugin_name = 'Cursor'
     plugin_description = (
-        'Composer, AI chat, inline edit and diff controls for the Cursor editor.'
+        'Composer, AI chat, inline edit and diff controls for the Grok Build editor.'
     )
     commands = CURSOR_COMMANDS
     category = 'dev'
-    editor_label = 'Cursor'
+    editor_label = 'Grok Build'
     editor_exes = CURSOR_EXES

@@ -90,7 +90,7 @@ export const TUTORIAL_STEPS: TutorialStep[] = [
     route: '/settings',
     target: '[data-tour="nav-integration"]',
     title: 'Agents & automation',
-    text: 'Get an alert when Claude, Cursor or Codex needs you, let scenes follow the app you are using, and set rules that run on their own.',
+    text: 'Get an alert when Claude, Grok Build or Codex needs you, let scenes follow the app you are using, and set rules that run on their own.',
     placement: 'right',
     optional: true,
   },

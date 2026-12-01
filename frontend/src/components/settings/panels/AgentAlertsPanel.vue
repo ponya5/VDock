@@ -12,7 +12,7 @@
       <div v-if="keystrokesBlocked" id="mac-accessibility" class="row row-warn" data-testid="mac-accessibility">
         <div class="row-text">
           <span class="label"><FontAwesomeIcon :icon="['fas', 'triangle-exclamation']" /> Let VDock press keys</span>
-          <p>macOS blocks VDock's keystrokes until you allow it under Privacy &amp; Security › Accessibility — Claude Code, Cursor and shortcut buttons can't type until then. Turn on <b>{{ accessibilityApp || 'VDock' }}</b> in the list that opens (macOS lists VDock's server under the app that started it), then press Check again. Already on but still blocked? Switch it off and on again — or remove it with “−” and re-add it — which macOS needs after VDock updates.</p>
+          <p>macOS blocks VDock's keystrokes until you allow it under Privacy &amp; Security › Accessibility — Claude Code, Grok Build and shortcut buttons can't type until then. Turn on <b>{{ accessibilityApp || 'VDock' }}</b> in the list that opens (macOS lists VDock's server under the app that started it), then press Check again. Already on but still blocked? Switch it off and on again — or remove it with “−” and re-add it — which macOS needs after VDock updates.</p>
         </div>
         <div class="row-control">
           <button type="button" class="btn sm primary" :disabled="!isLocalDevice" @click="openAccessibilitySettings">
@@ -182,7 +182,7 @@ interface AgentHookState {
 
 const AGENT_HOOK_TARGETS: ReadonlyArray<{ id: HookAgentId; label: string; settingsFile: string }> = [
   { id: 'claude', label: 'Claude Code', settingsFile: '~/.claude/settings.json' },
-  { id: 'cursor', label: 'Cursor', settingsFile: '~/.cursor/hooks.json' },
+  { id: 'cursor', label: 'Grok Build', settingsFile: '~/.cursor/hooks.json' },
   { id: 'antigravity', label: 'Antigravity', settingsFile: '~/.gemini/config/hooks.json' },
   { id: 'codex', label: 'Codex', settingsFile: '~/.codex/config.toml' },
 ]

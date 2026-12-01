@@ -191,7 +191,7 @@ describe('AgentAlertOverlay (DL-119)', () => {
 
     const cards = wrapper.findAll('.agent-alert')
     expect(cards).toHaveLength(2)
-    expect(cards[0].text()).toContain('Cursor needs you')
+    expect(cards[0].text()).toContain('Grok Build needs you')
     expect(cards[0].text()).toContain('app')
     expect(cards[1].text()).toContain('Claude Code needs you')
 
@@ -212,7 +212,7 @@ describe('AgentAlertOverlay (DL-119)', () => {
     expect(cards).toHaveLength(1)
     expect(cards[0].text()).toContain('3 agents need you')
     expect(cards[0].text()).toContain('Devin')
-    expect(cards[0].text()).toContain('Cursor')
+    expect(cards[0].text()).toContain('Grok Build')
     expect(cards[0].text()).toContain('Claude Code')
 
     await cards[0].find('.alert-dismiss').trigger('click')
@@ -235,7 +235,7 @@ describe('AgentWaitingDock (DL-119)', () => {
 
     const chips = wrapper.findAll('.dock-chip')
     expect(chips).toHaveLength(2)
-    expect(chips[0].text()).toContain('Cursor')
+    expect(chips[0].text()).toContain('Grok Build')
     expect(chips[0].text()).toContain('app')
     expect(chips[1].text()).toContain('Claude Code')
     expect(svc.alerts.value).toHaveLength(2)

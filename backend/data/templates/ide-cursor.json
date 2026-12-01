@@ -1,7 +1,7 @@
 {
   "id": "template-ide-cursor",
-  "name": "Cursor IDE Essentials",
-  "description": "Essential shortcuts for Cursor AI IDE",
+  "name": "Grok Build IDE Essentials",
+  "description": "Essential shortcuts for Grok Build AI IDE",
   "icon": "fa-code",
   "color": "#000000",
   "category": "development",
@@ -50,7 +50,7 @@
             "backgroundColor": "#8b5cf6",
             "textColor": "#ffffff"
           },
-          "tooltip": "Open AI chat (Cursor)",
+          "tooltip": "Open AI chat (Grok Build)",
           "enabled": true,
           "action": {
             "type": "hotkey",
@@ -70,7 +70,7 @@
             "backgroundColor": "#a78bfa",
             "textColor": "#ffffff"
           },
-          "tooltip": "AI inline edit (Cursor)",
+          "tooltip": "AI inline edit (Grok Build)",
           "enabled": true,
           "action": {
             "type": "hotkey",

@@ -38,7 +38,7 @@ export const APP_SCENE_BACKGROUNDS: readonly AppSceneBackground[] = [
   },
   {
     id: 'cursor',
-    label: 'Cursor',
+    label: 'Grok Build',
     image: '/assets/backgrounds/apps/cursor.png',
     exes: ['cursor.exe'],
   },

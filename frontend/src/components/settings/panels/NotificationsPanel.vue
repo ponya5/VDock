@@ -20,7 +20,7 @@
       <div class="row">
         <div class="row-text">
           <span class="label">Agent goes idle</span>
-          <p>Claude Code, Cursor or another agent finished and is waiting for your next prompt.</p>
+          <p>Claude Code, Grok Build or another agent finished and is waiting for your next prompt.</p>
         </div>
         <div class="row-control">
           <label class="switch"><span class="sr-only">Toast when an agent goes idle</span><input v-model="settings.agentToastIdle" type="checkbox" data-action="agent-toast-idle" /><span class="track"></span></label>

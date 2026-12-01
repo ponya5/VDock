@@ -4,7 +4,7 @@
 
 ### Your development wingman, on any screen you already own.
 
-**VDock tells you the moment Claude Code, Cursor or Codex needs you, and lets you approve, prompt, review and ship with one tap from a touch panel, tablet, phone or browser tab. Free, open source, and 100% local.**
+**VDock tells you the moment Claude Code, Grok Build (formerly Cursor) or Codex needs you, and lets you approve, prompt, review and ship with one tap from a touch panel, tablet, phone or browser tab. Free, open source, and 100% local.**
 
 https://github.com/user-attachments/assets/fd467aec-f5a0-4614-b37c-757e29974d23
 
@@ -35,7 +35,7 @@ Coding with AI agents changed the job. The agent works, then it **waits** for a 
 
 | | |
 |---|---|
-| 🔔 **[Knows when your agent needs you](#-a-deck-that-knows-your-ai-agents)** | A full-screen alert on your deck and your phone the moment Claude Code, Cursor, Copilot, Codex or Devin waits for you. Approve, deny or answer in one tap. |
+| 🔔 **[Knows when your agent needs you](#-a-deck-that-knows-your-ai-agents)** | A full-screen alert on your deck and your phone the moment Claude Code, Grok Build, Copilot, Codex or Devin waits for you. Approve, deny or answer in one tap. |
 | 📱 **[Any screen is a deck](#-any-screen-is-a-deck)** | Phone, tablet, touch panel or browser, all from one QR code. No app store. |
 | 🎨 **[Yours to design](#-a-dashboard-you-design)** | Lay out every scene, key, background and font yourself, or start from a ready-made app template. |
 | 🤖 **[Alive when idle](#-wingy-and-the-screensavers)** | Wingy the robot buddy, an ambient dashboard, a music spectrum visualizer and live system stats. |
@@ -51,11 +51,11 @@ Plenty of tools give you buttons. VDock **watches your AI agents and your repo, 
 
 - **Alerts the moment an agent waits.** Agents report in through their official hooks, so the alert shows up on the deck, on your phone, and on top of the screensaver.
 - **Approve from the couch.** Approve, deny, send a preset prompt ("Continue", "Write tests"), run a slash command or dictate. Input goes into your **live** session, not a new one.
-- **Scenes follow your work.** Open Cursor and the Cursor scene appears. Jump to your terminal and Claude Code takes over. Prefer manual? Turn auto-switching off.
+- **Scenes follow your work.** Open Grok Build and the Grok Build scene appears. Jump to your terminal and Claude Code takes over. Prefer manual? Turn auto-switching off.
 - **Mission Control.** Every agent session in one place: working, waiting, done.
 - **Knows your repo.** Branch, changed files and diffs, test runs, dev servers, Docker, PRs and CI checks as live buttons.
 - **Keys never land in the wrong window.** Keystroke actions only fire when the target app is focused.
-- **Agents can drive the deck too.** A built-in [MCP server](docs/mcp.md) lets Claude Desktop, Cursor or your own agent press buttons, switch scenes, push notifications and read what's playing.
+- **Agents can drive the deck too.** A built-in [MCP server](docs/mcp.md) lets Claude Desktop, Grok Build or your own agent press buttons, switch scenes, push notifications and read what's playing.
 
 <table>
 <tr>
@@ -123,7 +123,7 @@ Every scene is a grid you lay out yourself: any size, any mix of buttons, slider
 
 ### Popular apps, ready out of the box
 
-Start from an **app template** instead of a blank grid: Claude Code, Claude Cowork, Cursor, Copilot, Codex, Devin, VS Code, JetBrains, GitHub, OBS, ChatGPT, Figma, n8n and dozens more, or import a scene pack someone shared. Built-in actions cover hotkeys, media, system controls, webhooks and anything with an HTTP endpoint (Home Assistant, Zapier).
+Start from an **app template** instead of a blank grid: Claude Code, Claude Cowork, Grok Build, Copilot, Codex, Devin, VS Code, JetBrains, GitHub, OBS, ChatGPT, Figma, n8n and dozens more, or import a scene pack someone shared. Built-in actions cover hotkeys, media, system controls, webhooks and anything with an HTTP endpoint (Home Assistant, Zapier).
 
 <table>
 <tr>
@@ -148,7 +148,7 @@ When the deck is idle it comes alive. If an agent needs you, the alert appears o
 
 **Wingy** is a robot buddy that shares the screen with a big clock and shows what your PC is up to:
 
-- **Coding agents:** types along while Claude Code or Cursor works, waves a phone at you when the agent is waiting, and puts on a party hat when it's done.
+- **Coding agents:** types along while Claude Code or Grok Build works, waves a phone at you when the agent is waiting, and puts on a party hat when it's done.
 - **Music:** headphones on and dancing while something plays.
 - **System, time and weather:** sweats through CPU spikes, sips morning coffee, wears sunglasses on sunny days.
 - **Poke it:** its eyes follow your finger. Tickle it and it giggles, circle around it and it gets dizzy.

@@ -301,7 +301,7 @@ def test_host_names_ide_and_self_owned_windows(mocker):
         child_ppid_map={50: [400]},
     )
     hosts = {h['pid']: h for h in window_focus.list_session_hosts('claude')}
-    assert hosts[100]['host'] == 'Cursor'
+    assert hosts[100]['host'] == 'Grok Build'
     assert hosts[200]['host'] == 'Claude'
 
 

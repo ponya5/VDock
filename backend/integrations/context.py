@@ -34,7 +34,7 @@ logger = logging.getLogger('vdock')
 
 # Editors that name the open project in their window title.
 EDITOR_EXECUTABLES = {
-    'cursor.exe': 'Cursor',
+    'cursor.exe': 'Grok Build',
     'antigravity.exe': 'Antigravity',
     'code.exe': 'VS Code',
     'codium.exe': 'VSCodium',
@@ -44,7 +44,7 @@ EDITOR_EXECUTABLES = {
     'devenv.exe': 'Visual Studio',
     'windowsterminal.exe': 'Windows Terminal',
     'wt.exe': 'Windows Terminal',
-    'cursor.app': 'Cursor',
+    'cursor.app': 'Grok Build',
     'antigravity.app': 'Antigravity',
     'visual studio code.app': 'VS Code',
     'vscodium.app': 'VSCodium',
