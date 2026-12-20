@@ -214,23 +214,16 @@
         aria-label="Show header"
         @click="revealHeader"
       >
-        <!-- Mini window-with-header glyph (DL-104/DL-137): a tiny panel
-             whose accent header band is what's summoned — reads as "drop
-             the header down", not a generic arrow. Layers, back to front:
-             orbiting accent rim (::before), glass plate (::after), the
-             band + label, then a periodic sheen sweep over everything. -->
+        <!-- Compact window glyph in the right-hand control gutter. -->
         <span class="fab-head" aria-hidden="true"></span>
         <span class="fab-body">
           <span class="fab-label">Header</span>
           <FontAwesomeIcon :icon="['fas', 'chevron-down']" class="fab-caret" />
         </span>
-        <span class="fab-sheen" aria-hidden="true"></span>
       </button>
     </Transition>
 
-    <!-- Screen Saver overlay — wrapped in a dissolve Transition (DL-003
-         follow-up): it blooms in from center on idle, and evaporates
-         edges-in back to the deck on dismiss. -->
+    <!-- Keep the wake gesture on the fading saver until it leaves. -->
     <Transition name="saver-dissolve">
       <ScreenSaver
         v-if="screensaverVisible"
@@ -290,9 +283,11 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed, onMounted, onUnmounted, watch } from 'vue'
+import { ref, computed, onMounted, onUnmounted, watch, provide } from 'vue'
+import { useDevicePrefs } from '@/services/devicePrefs'
+import { mobileTileMotion, mobileTileLook } from '@/utils/tileLook'
 import { useRouter } from 'vue-router'
-import { LAST_PROFILE_STORAGE_KEY, useDashboardStore } from '@/stores/dashboard'
+import { LAST_PROFILE_STORAGE_KEY, useDashboardStore, styleNewKey } from '@/stores/dashboard'
 import { useActionCatalogStore } from '@/stores/actionCatalog'
 import { useProfilesStore } from '@/stores/profiles'
 import { useSettingsStore } from '@/stores/settings'
@@ -489,6 +484,7 @@ function onDockedPlaceholderClick(position: { row: number; col: number }) {
 }
 
 function onQuickAddSelect(button: Button) {
+  styleNewKey(button, settingsStore)
   if (quickAddTarget.value === 'docked') {
     if (currentProfile.value) {
       const dockedButton: Button = { ...button, id: `docked_${Date.now()}` }
@@ -846,6 +842,9 @@ const { deviceClass, layoutClass, orientation, viewportWidth } = useDeviceClass(
 // on the 7" panel and desktops.
 const { docked: chromeDocked } = useMobileChromeRail()
 const usesMobileChrome = computed(() => isMobileViewport.value || deviceClass.value === 'tablet')
+const localPrefs = useDevicePrefs()
+provide(mobileTileMotion, computed(() => usesMobileChrome.value && !isEditMode.value ? localPrefs.tileMotion : undefined))
+provide(mobileTileLook, computed(() => usesMobileChrome.value && !isEditMode.value ? localPrefs.tileLook ?? 'saved' : 'saved'))
 const hidesHeaderFab = computed(() => deviceClass.value === 'phone' || deviceClass.value === 'tablet')
 const deckLayout = computed(() =>
   dashboardLayout({
@@ -1205,7 +1204,7 @@ useSwipe(mainContentRef, {
       !isEditMode.value &&
       (currentProfile.value?.scenes.length ?? 0) > 1 &&
       !(e.target as HTMLElement).closest(
-        'input, textarea, select, [contenteditable="true"], .agent-target-popover, .onscreen-keypad, .slider-face, .agent-cat-rail, .agent-cat-chips, .agent-view-toggle'
+        'input, textarea, select, [contenteditable="true"], .agent-target-popover, .onscreen-keypad, .slider-face, .is-hold, .agent-cat-rail, .agent-cat-chips, .agent-view-toggle'
       )
     swipeAxisBlocked = sceneSwipeArmed
       ? scrollableAxes(e.target as HTMLElement)
@@ -1415,6 +1414,8 @@ onUnmounted(() => {
   transition: all 0.3s var(--ease-io);
 }
 
+.main-content:has(.deck-grid.pan-columns) { touch-action: pan-x pan-y; }
+
 /* DL-082 — keyed scene pane + directional dissolve.
    The wipe is a travelling soft mask edge: mask-image is a 250%-wide
    gradient (transparent band on one side, opaque on the other) and
@@ -1536,52 +1537,18 @@ onUnmounted(() => {
   }
 }
 
-/* DL-003 follow-up — screensaver fade. Was a mask-size dissolve; animating
-   a mask on a full-viewport layer over a WebGL bg (Prismatic Burst)
-   re-rasterized the mask every frame — read as flicker. Composited
-   opacity+transform only: the GPU handles it and no paint runs. Enter
-   fades in drifting down from a faint zoom; leave is the time-reverse. */
 .saver-dissolve-enter-active {
-  animation: saver-in 0.45s var(--ease-out) both;
+  transition: opacity 260ms ease-out;
 }
 .saver-dissolve-leave-active {
-  pointer-events: none; /* a dissolving saver must not eat the tap's follow-ups */
-  animation: saver-out 0.3s var(--ease-out) both;
+  transition: opacity 180ms ease-out;
 }
-@keyframes saver-in {
-  from {
-    opacity: 0;
-    transform: scale(1.025);
-  }
-  to {
-    opacity: 1;
-    transform: scale(1);
-  }
+.saver-dissolve-enter-from,
+.saver-dissolve-leave-to {
+  opacity: 0;
 }
-@keyframes saver-out {
-  from {
-    opacity: 1;
-    transform: scale(1);
-  }
-  to {
-    opacity: 0;
-    transform: scale(1.025);
-  }
-}
-
 @media (prefers-reduced-motion: reduce) {
-  .saver-dissolve-enter-active {
-    animation: saver-fade-in 0.25s ease both;
-  }
-  .saver-dissolve-leave-active {
-    animation: saver-fade-out 0.25s ease both;
-  }
-}
-@keyframes saver-fade-in {
-  from { opacity: 0; }
-}
-@keyframes saver-fade-out {
-  to { opacity: 0; }
+  .saver-dissolve-enter-active, .saver-dissolve-leave-active { transition: none; }
 }
 
 /* The grid is height: 100% of its parent; this host gives it only the space
@@ -1626,7 +1593,7 @@ onUnmounted(() => {
 }
 
 .dashboard-view:is(.device-phone, .device-tablet).dashboard-bg-custom :deep(.deck-button-glass) {
-  --glass-bg: rgba(20, 16, 50, 0.55);
+  --glass-key-base: rgba(20, 25, 40, 0.72);
 }
 
 /* DL-015: the 1.5x touch multiplier is tuned for small panels; on a tablet
@@ -1777,147 +1744,41 @@ onUnmounted(() => {
   opacity: 0.5;
 }
 
-/* DL-102 + DL-104: floating header reveal — a mini "window" whose accent
-   header band is the thing being summoned (reference: a form with a green
-   header). Bottom-right because the left edge belongs to the docked
-   sidebar and the footer's left/center to page dots and edit controls.
-   Glass chrome, translucent enough that the corner tile it grazes stays
-   readable; ≥44px touch floor on both axes. */
+/* Reuse the same gutter as folded mobile chrome. It keeps the lower
+   corner of a user-authored deck available even on the 7-inch panel. */
+.dashboard-view:has(.header-reveal-fab) .deck-main {
+  padding-right: calc(56px + env(safe-area-inset-right, 0px));
+  box-sizing: border-box;
+}
 .header-reveal-fab {
   position: fixed;
-  right: max(var(--spacing-touch-md, var(--spacing-md)), env(safe-area-inset-right, 0px));
-  bottom: max(var(--spacing-touch-md, var(--spacing-md)), env(safe-area-inset-bottom, 0px));
-  width: max(120px, calc(120px * min(var(--touch-multiplier, 1), 1.4)));
-  height: max(68px, calc(68px * min(var(--touch-multiplier, 1), 1.4)));
-  border-radius: 18px;
+  right: calc(6px + env(safe-area-inset-right, 0px));
+  bottom: calc(8px + env(safe-area-inset-bottom, 0px));
+  width: 46px;
+  height: 50px;
+  border-radius: 13px;
   overflow: hidden;
-  border: 1px solid rgba(255, 255, 255, 0.10);
-  background: rgba(10, 8, 32, 0.55);
-  backdrop-filter: blur(20px);
-  -webkit-backdrop-filter: blur(20px);
-  cursor: pointer;
-  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.42);
-  opacity: 0.9;
-  transition: opacity 0.2s ease, transform 0.2s ease, bottom 0.3s var(--ease-io, ease);
+  border: 1px solid #90adce57;
+  background: linear-gradient(#233451, #141c2e);
+  box-shadow: 0 3px 12px #0004;
+  display: grid;
+  place-items: center;
+  padding: 6px 0 0;
   z-index: 95;
+  cursor: pointer;
   touch-action: none;
-  -webkit-user-select: none;
-  user-select: none;
+  transition: filter 130ms ease;
 }
-
-/* A shrunk desktop window: a small chevron tab instead of the labelled pill, so it
-   stops covering the bottom-right buttons. (Phones/tablets hide this FAB anyway.) */
-@media (max-width: 600px), (max-height: 460px) {
-  .header-reveal-fab { width: 56px; height: 38px; border-radius: 12px; }
-  .header-reveal-fab .fab-label { display: none; }
-}
-
-/* Orbiting accent light — a conic sweep clipped to the rim by the inner
-   plate, so the edge itself reads alive instead of a static border. */
-.header-reveal-fab::before {
-  content: '';
-  position: absolute;
-  inset: -45%;
-  background: conic-gradient(from 0deg,
-      transparent 0deg,
-      rgba(64, 179, 162, 0) 25deg,
-      rgba(64, 179, 162, 0.9) 80deg,
-      rgba(120, 226, 255, 0.95) 115deg,
-      rgba(64, 179, 162, 0) 160deg,
-      transparent 360deg);
-  animation: fab-orbit 4.6s linear infinite;
-}
-
-/* Inner plate — masks the sweep down to a ~1.5px rim and keeps the face
-   glassy-dark so the band and label stay legible. */
-.header-reveal-fab::after {
-  content: '';
-  position: absolute;
-  inset: 1.5px;
-  border-radius: 16.5px;
-  background: linear-gradient(165deg, rgba(26, 24, 56, 0.86), rgba(9, 8, 26, 0.9));
-}
-
-@keyframes fab-orbit {
-  to { transform: rotate(360deg); }
-}
-
-/* The accent "header" band across the top of the mini window — the part
-   the button summons. A sheen slides through it on a loop so the band
-   itself glints rather than sitting flat. */
 .fab-head {
   position: absolute;
+  inset-inline: 0;
   top: 0;
-  left: 0;
-  right: 0;
-  height: 34%;
-  z-index: 1;
-  background: linear-gradient(100deg,
-      #2e8b7d 0%, #40b3a2 36%, #6fe6d2 50%, #40b3a2 64%, #2e8b7d 100%);
-  background-size: 260% 100%;
-  box-shadow: 0 1px 0 rgba(255, 255, 255, 0.25) inset,
-    0 6px 14px rgba(64, 179, 162, 0.25);
-  animation: fab-head-sheen 3.4s ease-in-out infinite;
+  height: 6px;
+  background: linear-gradient(100deg, #43a893, #91ead9);
 }
-
-@keyframes fab-head-sheen {
-  0%, 100% { background-position: 0% 0; }
-  50% { background-position: 100% 0; }
-}
-
-/* Body row under the band: the label names the control, the caret dips
-   on a loop — the pull-down cue, legible where hover never fires. */
-.fab-body {
-  position: absolute;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  top: 34%;
-  z-index: 1;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 7px;
-}
-
-.fab-label {
-  color: rgba(255, 255, 255, 0.95);
-  font-size: calc(0.92rem * min(var(--touch-multiplier, 1), 1.4));
-  font-weight: 700;
-  letter-spacing: 0.05em;
-  line-height: 1;
-}
-
-.fab-caret {
-  color: #6fe6d2;
-  font-size: calc(1rem * min(var(--touch-multiplier, 1), 1.4));
-  animation: fab-caret-dip 1.9s ease-in-out infinite;
-}
-
-@keyframes fab-caret-dip {
-  0%, 100% { transform: translateY(0); }
-  50% { transform: translateY(3px); }
-}
-
-/* Glass sheen — a skewed highlight sweeping the face every few seconds. */
-.fab-sheen {
-  position: absolute;
-  top: -35%;
-  bottom: -35%;
-  left: -45%;
-  width: 38%;
-  z-index: 2;
-  pointer-events: none;
-  background: linear-gradient(105deg, transparent, rgba(255, 255, 255, 0.15), transparent);
-  transform: skewX(-16deg) translateX(0);
-  animation: fab-sheen-sweep 5.4s ease-in-out infinite;
-}
-
-@keyframes fab-sheen-sweep {
-  0%, 55% { transform: skewX(-16deg) translateX(0); opacity: 0; }
-  62% { opacity: 1; }
-  90%, 100% { transform: skewX(-16deg) translateX(430%); opacity: 0; }
-}
+.fab-body { display: grid; gap: 3px; justify-items: center; }
+.fab-label { color: #eff5ff; font-size: .68rem; font-weight: 600; line-height: 1; }
+.fab-caret { color: #9beada; font-size: .85rem; }
 
 .header-reveal-fab.above-footer {
   bottom: calc(max(44px, calc(56px * var(--touch-multiplier, 1))) + 10px);
@@ -1926,8 +1787,7 @@ onUnmounted(() => {
 .header-reveal-fab:hover,
 .header-reveal-fab:focus-visible,
 .header-reveal-fab:active {
-  opacity: 1;
-  transform: scale(1.06);
+  filter: brightness(1.22);
 }
 
 .reveal-fab-enter-active,
@@ -1942,11 +1802,7 @@ onUnmounted(() => {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .header-reveal-fab,
-  .header-reveal-fab::before,
-  .fab-head,
-  .fab-caret { animation: none; transition: none; }
-  .fab-sheen { display: none; }
+  .header-reveal-fab { transition: none; }
   .reveal-fab-enter-active,
   .reveal-fab-leave-active { transition: none; }
 }

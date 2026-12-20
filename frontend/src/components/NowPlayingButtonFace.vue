@@ -63,7 +63,7 @@ const stateText = computed(() => {
     </template>
     <template v-else>
       <div class="np-empty">
-        <FontAwesomeIcon :icon="['fas', 'music']" />
+        <span class="np-record" aria-hidden="true"></span>
         <span>{{ stateText }}</span>
       </div>
     </template>
@@ -182,8 +182,30 @@ const stateText = computed(() => {
   justify-content: center;
   gap: 8px;
   width: 100%;
-  font-size: 0.8em;
-  opacity: 0.55;
+  flex-direction: column;
+  font-size: clamp(12px, min(7cqh, 5cqw), 24px);
+  opacity: 0.85;
+  line-height: 1.2;
+}
+
+/* Grooves behind the source glyph when the player supplies no cover. */
+.np-record, .np-art:has(.np-art-fallback) {
+  border-radius: 50%;
+  background:
+    radial-gradient(circle, #141e27 3%, #bbd3ba 4% 26%, transparent 27%),
+    repeating-radial-gradient(circle, #e0eef016 0 1px, transparent 1px 3px),
+    conic-gradient(from 35deg, #10171c, #405057 15%, #10171c 30% 50%, #405057 65%, #10171c 80%);
+  box-shadow: inset 0 0 0 1px #e4f9ff36, 0 4px 12px #0b141b66;
+}
+.np-record { width: min(50cqh, 54cqw, 164px); aspect-ratio: 1; }
+.np-art:has(.np-art-fallback) .np-brand {
+  padding: 4%;
+  background: #121e24;
+  border-radius: 50%;
+}
+@container (max-height: 84px) {
+  .np-empty { flex-direction: row; }
+  .np-record { width: min(38cqh, 20cqw); }
 }
 
 /* Tall / square cards: the art takes the top, big and centred, with the text below it. */
@@ -193,6 +215,15 @@ const stateText = computed(() => {
   .np-meta { flex: none; align-items: center; width: 100%; }
   .np-state { justify-content: center; }
   .np-progress { max-width: 80%; }
+}
+
+/* A wide merged key has room for more than a scaled-down caption. */
+@container (min-width: 300px) and (min-height: 140px) {
+  .np-inner { gap: clamp(14px, 3cqw, 36px); padding-inline: clamp(10px, 3cqw, 28px); }
+  .np-title { font-size: clamp(18px, min(6cqw, 11cqh), 48px); }
+  .np-artist { font-size: clamp(14px, min(4cqw, 7cqh), 28px); }
+  .np-state { font-size: clamp(12px, 5cqh, 18px); }
+  .np-progress { margin-top: 7px; max-width: min(88%, 560px); }
 }
 
 .compact .np-artist,

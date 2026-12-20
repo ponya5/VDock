@@ -50,6 +50,8 @@ export function useSwipe(target: MaybeRef<HTMLElement | null | undefined>, optio
 
   const onPointerUp = (e: PointerEvent) => {
     if (!isSwiping.value || !e.isPrimary) return;
+    // A fast touch flick can end beyond the last coalesced move.
+    if (e.pointerType === 'touch') onPointerMove(e);
     isSwiping.value = false;
     if (direction.value && progress.value >= 1) {
       options.onSwipeEnd?.(direction.value, progress.value);

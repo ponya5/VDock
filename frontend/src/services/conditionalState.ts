@@ -43,14 +43,14 @@ socketClient.on('system_volume', (data: { value?: number; muted?: boolean }) => 
   conditionalState.volume.seen = true
 })
 
-socketClient.on('now_playing', (data: any) => {
-  if (!data) return
-  conditionalState.nowPlaying.playing = data.playing === true
-  conditionalState.nowPlaying.title = data.title ?? ''
-  conditionalState.nowPlaying.artist = data.artist ?? ''
-  conditionalState.nowPlaying.source_app = data.source_app ?? ''
+export function updateNowPlaying(data?: Partial<ConditionalState['nowPlaying']> | null) {
+  conditionalState.nowPlaying.playing = data?.playing === true
+  conditionalState.nowPlaying.title = data?.title ?? ''
+  conditionalState.nowPlaying.artist = data?.artist ?? ''
+  conditionalState.nowPlaying.source_app = data?.source_app ?? ''
   conditionalState.nowPlaying.seen = true
-})
+}
+socketClient.on('now_playing', updateNowPlaying)
 
 socketClient.on('agent_state', (data: { states?: Record<string, AgentStateEntry> }) => {
   conditionalState.agent.states = data?.states ?? {}

@@ -4,19 +4,19 @@
   <section class="panel" id="design">
     <div class="panel-head">
       <h2>Key design</h2>
-      <span class="hint">The default face for every key.</span>
+      <span class="hint">Choose the default for new keys.</span>
       <span class="spacer"></span>
       <SettingResetButton label="Button design" :at-default="previewEffect === SETTINGS_DEFAULTS.buttonDefaultEffect" @reset="resetButtonDefault('buttonDefaultEffect')" />
     </div>
     <div class="panel-body">
       <div class="row stack design-row">
-        <ButtonDesignPicker v-model="previewEffect" class="settings-isolate" />
+        <ButtonDesignPicker v-model="previewEffect" @update:model-value="previewReplay++" class="settings-isolate" />
       </div>
       <div class="note">
         <FontAwesomeIcon :icon="['fas', 'circle-info']" />
         <div>
-          Don't see the change on the dashboard? Click the <strong>Refresh</strong> button there
-          (the circular arrow icon in the header) to push it through.
+          <strong>Apply</strong> sets the default for new keys. To update existing keys, review
+          the design, animation and icon motion under <strong>Apply to all keys</strong>.
         </div>
       </div>
     </div>
@@ -137,7 +137,7 @@
             <p>{{ review.changed === 0 ? `All ${review.total} keys already match your selection.` : `${review.changed} of ${review.total} keys (all scenes and the docked sidebar) will change. Colours, labels and actions are not touched.` }}</p>
           </div>
           <ul class="apply-review" data-testid="apply-review">
-            <li><span>Animation</span><b>{{ prettyValue(previewAnimation) }}</b><span class="apply-count">{{ review.perField.animation }} keys</span></li>
+            <li><span>Animation</span><b>{{ motionName(previewAnimation) }}</b><span class="apply-count">{{ review.perField.animation }} keys</span></li>
             <li><span>Icon animation</span><b>{{ prettyValue(previewIconLoop) }}</b><span class="apply-count">{{ review.perField.iconLoop }} keys</span></li>
             <li><span>Key design</span><b>{{ prettyValue(previewEffect) }}</b><span class="apply-count">{{ review.perField.effect }} keys</span></li>
           </ul>
@@ -166,27 +166,12 @@
   <section class="panel" id="motion">
     <div class="panel-head"><h2>Motion</h2><span class="hint">Press animation and idle icon motion.</span></div>
     <div class="panel-body">
-      <div class="row">
-        <div class="row-text">
-          <span class="label">Button animation</span>
-          <p>Plays when a key is pressed.</p>
-        </div>
-        <div class="row-control">
-          <select v-model="previewAnimation" class="select w-220" aria-label="Button animation">
-            <option value="none">None</option>
-            <option value="pulse">Pulse</option>
-            <option value="shimmer">Shimmer</option>
-            <option value="bounce">Bounce</option>
-            <option value="rotate">Rotate</option>
-            <option value="wiggle">Wiggle</option>
-            <option value="float">Float</option>
-            <option value="scale">Scale</option>
-            <option value="slide">Slide</option>
-            <option value="fade">Fade</option>
-            <option value="spin">Spin</option>
-          </select>
+      <div class="row stack">
+        <div class="motion-title">
+          <span class="label">Press animation</span>
           <SettingResetButton label="Button animation" :at-default="previewAnimation === SETTINGS_DEFAULTS.buttonDefaultAnimation" @reset="resetButtonDefault('buttonDefaultAnimation')" />
         </div>
+        <KeyMotionPicker v-model="previewAnimation" @update:model-value="previewReplay++" :finish="resolveButtonVisual(previewButton).effect.type" />
       </div>
       <div class="row">
         <div class="row-text">
@@ -291,19 +276,16 @@
   </section>
 </div>
 
-<div class="rail">
-  <div class="preview">
+<div class="rail key-rail">
+  <div class="preview draft-preview">
     <div class="preview-head"><FontAwesomeIcon :icon="['fas', 'eye']" /> Live preview</div>
     <div class="preview-stage preview-stage-bg" :class="previewBackgroundClass" :style="previewBackgroundStyle">
-      <DeckButton
-        :button="previewButton"
-        :show-labels="settings.showLabels"
-        :show-tooltips="settings.showTooltips"
-        :button-size="settings.buttonSize * settingsStore.touchModeMultiplier"
-        style="width: 110px; height: 110px;"
-      />
+      <LiveKeyPreview :button="previewButton" :replay="previewReplay" :labels="settings.showLabels"
+        :scale="settings.buttonSize * settingsStore.touchModeMultiplier">
+        <button v-if="previewEffect === 'byaction'" type="button" class="btn sm" @click="cyclePreview">Next action</button>
+      </LiveKeyPreview>
     </div>
-    <div class="preview-foot">Reflects size, labels, tooltips, touch mode, design and the dashboard background.</div>
+    <div class="preview-foot">Try a design and a press effect together. No commands are sent.</div>
   </div>
   <div class="preview">
     <div class="preview-head">In context</div>
@@ -342,7 +324,10 @@ import { useDashboardStore, previewButtonStyleChanges } from '@/stores/dashboard
 import { useDeviceClass } from '@/composables/useDeviceClass'
 import { useDevicePrefs } from '@/services/devicePrefs'
 import { FontAwesomeIcon } from '@fortawesome/vue-fontawesome'
-import DeckButton from '@/components/DeckButton.vue'
+import LiveKeyPreview from '@/components/LiveKeyPreview.vue'
+import KeyMotionPicker from '@/components/KeyMotionPicker.vue'
+import { motionName } from '@/utils/keyMotion'
+import { resolveButtonVisual } from '@/utils/buttonVisual'
 import ButtonDesignPicker from '@/components/ButtonDesignPicker.vue'
 import SettingResetButton from '@/components/SettingResetButton.vue'
 import Collapse from '@/components/Collapse.vue'
@@ -403,20 +388,37 @@ const resetReview = computed(() => {
   return profile ? previewButtonStyleChanges(profile, defaultsUpdates).changed : 0
 })
 function prettyValue(v: string): string {
+  if (v === 'byaction') return 'By action'
   return v === 'none' ? 'None' : v.charAt(0).toUpperCase() + v.slice(1).replace(/-/g, ' ')
+}
+
+// DeckButton emits locally here. No action executor is connected to this sample.
+const samples = [
+  { label: 'Volume Up', icon: ['fas', 'volume-high'], command: 'volume_up' },
+  { label: 'Mute', icon: ['fas', 'volume-xmark'], command: 'volume_mute' },
+  { label: 'Next', icon: ['fas', 'forward-step'], command: 'media_next' },
+  { label: 'Play / Stop', icon: ['fas', 'play'], command: 'media_play_stop' }
+]
+const sampleIndex = ref(0)
+const previewReplay = ref(0)
+const sample = computed(() => previewEffect.value === 'byaction'
+  ? samples[sampleIndex.value]
+  : { label: 'Preview', icon: ['fas', 'star'], command: 'preview' })
+function cyclePreview() {
+  if (previewEffect.value === 'byaction') sampleIndex.value = (sampleIndex.value + 1) % samples.length
 }
 
 const previewButton = computed<Button>(() => ({
   id: 'preview-button',
-  label: 'Preview',
+  label: sample.value.label,
+  action: { type: 'cross_platform', config: { action: sample.value.command } },
   tooltip: 'Sample tooltip',
   icon_type: 'fontawesome',
-  icon: ['fas', 'star'],
+  icon: sample.value.icon,
   shape: 'rounded',
   position: { row: 0, col: 0 },
   size: { rows: 1, cols: 1 },
   style: {
-    backgroundColor: '#3498db',
     textColor: '#ffffff',
     animation: previewAnimation.value === 'none' ? undefined : (previewAnimation.value as any)
   },
@@ -427,7 +429,7 @@ const previewButton = computed<Button>(() => ({
     // has nothing left to animate.
     icon: previewIconLoop.value === 'none'
       ? undefined
-      : { type: 'fontawesome', value: ['fas', 'star'], loop: previewIconLoop.value as any },
+      : { type: 'fontawesome', value: sample.value.icon, loop: previewIconLoop.value as any },
     effect: previewEffect.value === 'none' ? undefined : { type: previewEffect.value as any, tint: 'brand' }
   },
   enabled: true

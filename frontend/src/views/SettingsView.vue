@@ -1,5 +1,5 @@
 <template>
-  <div class="settings-app">
+  <div class="settings-app" :data-section="section" :data-page="page">
     <aside class="nav">
       <div class="nav-brand">
         <span class="nav-name">VDock</span>
@@ -63,6 +63,7 @@
     <main ref="mainEl" class="main">
       <UpdateBanner />
       <header class="topbar">
+        <span class="section-symbol" aria-hidden="true"><FontAwesomeIcon :icon="activeSection.icon" /></span>
         <div class="topbar-text">
           <p class="crumb">{{ topbarMeta.crumb }}</p>
           <h1>{{ topbarMeta.title }}</h1>
@@ -79,10 +80,10 @@
           </button>
           <template v-if="isButtonsPage">
             <span class="topbar-divider" aria-hidden="true"></span>
-            <span v-if="buttonPageDirty" class="draft-chip"><span class="draft-dot" aria-hidden="true"></span>Draft not applied</span>
+            <span v-if="buttonPageDirty" class="draft-chip"><span class="draft-dot" aria-hidden="true"></span>Unsaved</span>
             <button
               type="button"
-              class="btn sm"
+              class="btn primary sm"
               data-testid="apply-defaults-btn"
               title="Save this look as the default for new keys. Existing keys are not changed."
               :disabled="applyingButtonBehaviour || !buttonPageDirty"
@@ -92,7 +93,7 @@
             </button>
             <button
               type="button"
-              class="btn primary sm"
+              class="btn sm"
               data-testid="apply-all-topbar-btn"
               title="Save and rewrite the look of every existing key"
               :disabled="applyingButtonBehaviour"
@@ -117,6 +118,9 @@
           </button>
         </div>
       </header>
+      <p v-if="isButtonsPage && buttonPageDirty" class="draft-notice" role="status">
+        Apply sets defaults for new keys. Apply to all keys also replaces existing designs, press animations and icon loops.
+      </p>
 
         <div v-if="activeSection.pages.length > 1" class="subtab-bar" role="tablist" :aria-label="`${topbarMeta.title} sections`">
           <button
@@ -179,7 +183,7 @@ import { onMounted, computed, ref, watch, type Component } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
 import { useSettingsStore, SETTINGS_DEFAULTS } from '@/stores/settings'
 import { useProfilesStore } from '@/stores/profiles'
-import { LAST_PROFILE_STORAGE_KEY, useDashboardStore } from '@/stores/dashboard'
+import { LAST_PROFILE_STORAGE_KEY, useDashboardStore, styleNewKey } from '@/stores/dashboard'
 import { useNotificationsStore } from '@/stores/notifications'
 import { useServerConfig } from '@/composables/useServerConfig'
 import { useSettingsNavigation } from '@/composables/useSettingsNavigation'
@@ -314,22 +318,6 @@ const buttonPageDirty = computed(() =>
   previewEffect.value !== settingsStore.buttonDefaultEffect
 )
 
-// Warn once per draft episode — the rewrite cost is the one fact the
-// draft chip can't carry; a toast surfaces it at the moment it matters
-// instead of as permanent page chrome (DL-095 follow-up).
-let draftToastShown = false
-watch(buttonPageDirty, (dirty) => {
-  if (dirty && !draftToastShown) {
-    draftToastShown = true
-    notificationsStore.warning(
-      'Draft changes',
-      'Motion and key design stay drafts until you Apply (new keys only) or Apply to all keys (rewrites every existing key, including per-key customisation).',
-      { duration: 7000, important: true }
-    )
-  } else if (!dirty) {
-    draftToastShown = false
-  }
-})
 // The draft starts from the store before the server settings have loaded, so a
 // late load must carry an untouched draft along — otherwise the page opens on
 // the factory look with a false "Draft not applied" and Apply-to-all would push it.
@@ -579,7 +567,7 @@ async function addButtonToAppScene(build: () => Button, label: string) {
   const scene = await ensureSceneForApp(app.exe, app.name)
   if (!scene) { notificationsStore.error('No profile', 'No profile loaded.'); return }
   loadAppIntegrations()
-  if (!placeButton(scene.pages[0], build())) {
+  if (!placeButton(scene.pages[0], styleNewKey(build(), settingsStore))) {
     notificationsStore.error('Scene full', 'No empty slots available in the scene')
     return
   }

@@ -1,6 +1,7 @@
 import { computed, reactive } from 'vue'
 import socketClient from '@/api/socket'
 import apiClient from '@/api/client'
+import { updateNowPlaying } from './conditionalState'
 
 /**
  * Now Playing (DL-116): what the OS media flyout shows — track, artist,
@@ -147,6 +148,8 @@ async function syncFromBackend(): Promise<void> {
     const response = await apiClient.get('/now-playing')
     state.available = Boolean(response.data?.available)
     applyTrack(response.data?.track)
+    // The transport key and rules also need this snapshot before the first change event.
+    updateNowPlaying(state.track)
   } catch (error) {
     // Keep whatever we had — a stale reading beats an empty widget.
     console.warn('Could not load now-playing state:', error)

@@ -1,3 +1,4 @@
+import { setPressMotion } from '@/utils/keyMotion'
 import { defineStore } from 'pinia'
 import { ref, computed } from 'vue'
 import type { Profile, Page, Button, Scene, ActionResult } from '@/types'
@@ -25,19 +26,7 @@ interface ButtonStyleUndoEntry { id: string; style?: Button['style']; layers?: B
 
 /** Mutates one button to carry the given animation / icon loop / effect. */
 export function applyStyleUpdates(button: Button, updates: GlobalButtonStyleUpdates): void {
-  if (updates.animation !== undefined) {
-    button.style = {
-      ...button.style,
-      animation: updates.animation === 'none' ? undefined : (updates.animation as any)
-    }
-    // layers.behaviour takes priority over style.animation in DeckButton's
-    // buttonClasses (`layers?.behaviour ?? style?.animation`), so a button
-    // seeded with a behaviour (e.g. defaultProfile's Volume Down/Previous)
-    // would otherwise silently ignore this global animation choice.
-    if (button.layers?.behaviour) {
-      button.layers = { ...button.layers, behaviour: undefined }
-    }
-  }
+  if (updates.animation !== undefined) setPressMotion(button, updates.animation)
   if (updates.iconLoop !== undefined) {
     const existingIcon = button.layers?.icon
     const iconType = existingIcon?.type ?? (button.icon_type as any) ?? 'fontawesome'
@@ -55,6 +44,17 @@ export function applyStyleUpdates(button: Button, updates: GlobalButtonStyleUpda
       effect: updates.effect === 'none' ? undefined : { type: updates.effect as any, tint: 'brand' }
     }
   }
+}
+
+// Only use explicit overrides when creating keys. Preset artwork and icon loops
+// survive, and copies, imports and saved profiles never go through this path.
+export function styleNewKey(button: Button, settings: { buttonDefaultAnimation: string; buttonDefaultEffect: string }) {
+  const { buttonDefaultAnimation: animation, buttonDefaultEffect: effect } = settings
+  applyStyleUpdates(button, {
+    animation: animation && animation !== 'none' ? animation : undefined,
+    effect: effect && effect !== 'none' ? effect : undefined
+  })
+  return button
 }
 
 /** Every button in a profile: all scene pages plus the docked sidebar. */

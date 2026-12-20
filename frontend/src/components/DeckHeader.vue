@@ -56,11 +56,6 @@
 
         <div class="header-right" @pointerdown="resetAutohide">
           <div class="header-actions-group">
-            <!-- DL-134: Profiles/Settings are reachable here on mobile too —
-                 the header only mounts on mobile after a deliberate reveal,
-                 so the DL-061 "no config affordances" surface rule doesn't
-                 apply to it. Edit stays gated: toggleEditMode is blocked on
-                 mobile upstream, so the button would be dead. -->
             <button class="btn-icon-circle animate-tap" @click="emit('navigateProfiles')" title="Profiles" aria-label="Profiles">
               <FontAwesomeIcon :icon="['fas', 'users']" />
             </button>
@@ -92,7 +87,7 @@
             >
               <FontAwesomeIcon :icon="['fas', isFullscreen ? 'compress' : 'expand']" />
             </button>
-            <button class="btn-icon-circle animate-tap" @click="emit('navigateSettings')" title="Settings" aria-label="Settings">
+            <button v-if="canOpenSettings()" class="btn-icon-circle animate-tap" @click="emit('navigateSettings')" title="Settings" aria-label="Settings">
               <FontAwesomeIcon :icon="['fas', 'cog']" />
             </button>
             <button
@@ -173,6 +168,7 @@
 </template>
 
 <script setup lang="ts">
+import { canOpenSettings } from '@/utils/settingsAccess'
 import { ref, watch, onMounted, onUnmounted } from 'vue'
 import { FontAwesomeIcon } from '@fortawesome/vue-fontawesome'
 import GlassPillSceneSelector from './GlassPillSceneSelector.vue'

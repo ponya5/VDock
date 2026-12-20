@@ -12,7 +12,7 @@
       v-show="!railHidden"
       ref="railRef"
       class="mc-scene-rail"
-      :class="{ 'wipe-next': wipeDir === 'next', 'wipe-prev': wipeDir === 'prev' }"
+      :class="{ 'wipe-next': wipeDir === 'next', 'wipe-prev': wipeDir === 'prev', 'swipe-scenes': railFits }"
       role="radiogroup"
       aria-label="Scene selector"
     >
@@ -130,6 +130,10 @@
       </button>
     </div>
 
+    <button v-if="!railHidden && totalPages <= 1" type="button" class="mc-style-btn"
+      aria-label="Tile styles" @click="openLooks">
+      <FontAwesomeIcon :icon="['fas', 'palette']" />
+    </button>
     <div ref="menuWrapRef" class="mc-more-wrap">
       <button
         type="button"
@@ -142,6 +146,11 @@
         <span v-if="needsYou > 0" class="mc-more-badge" aria-hidden="true"></span>
       </button>
       <div v-if="menuOpen" class="mc-menu" role="menu">
+        <button type="button" role="menuitem" class="mc-menu-item" data-testid="mc-menu-styles" @click="openLooks">
+          <FontAwesomeIcon :icon="['fas', 'palette']" />
+          <span>Tile styles</span>
+          <span class="mc-look-name">{{ tileLooks.find(item => item.id === (devicePrefs.tileLook ?? 'saved'))?.name }}</span>
+        </button>
         <button
           v-if="settingsStore.missionControlEnabled !== false"
           type="button"
@@ -204,7 +213,7 @@
             <FontAwesomeIcon :icon="['fas', 'pen-to-square']" />
             <span>Edit buttons</span>
           </button>
-          <button type="button" role="menuitem" class="mc-menu-item" data-testid="mc-menu-settings" @click="onMenu('openSettings')">
+          <button type="button" role="menuitem" v-if="canOpenSettings()" class="mc-menu-item" data-testid="mc-menu-settings" @click="onMenu('openSettings')">
             <FontAwesomeIcon :icon="['fas', 'gear']" />
             <span>Settings</span>
           </button>
@@ -236,6 +245,7 @@
 
     <!-- Teleported: inside the top bar it sat under floating buttons (DL-011). -->
     <Teleport to="body">
+      <TileLookPicker v-if="showLooks" @close="showLooks = false" />
       <InstallSheet v-if="showInstall" @close="showInstall = false" />
     </Teleport>
 
@@ -257,7 +267,8 @@
 </template>
 
 <script setup lang="ts">
-import { computed, ref, watch, onMounted, onUnmounted, nextTick } from 'vue'
+import { canOpenSettings } from '@/utils/settingsAccess'
+import { defineAsyncComponent, computed, ref, watch, onMounted, onUnmounted, nextTick } from 'vue'
 import { FontAwesomeIcon } from '@fortawesome/vue-fontawesome'
 import { useElectron } from '@/composables/useElectron'
 import { refreshVdock } from '@/composables/useVdockRefresh'
@@ -278,6 +289,8 @@ import { openMissionControl } from '@/services/missionControl'
 import { supportsFullscreenApi, isRunningStandalone } from '@/utils/fullscreenSupport'
 import { IOS_FULLSCREEN_CALLOUT } from '@/utils/installCopy'
 import InstallSheet from '@/components/InstallSheet.vue'
+import { tileLooks } from '@/utils/tileLook'
+import { useSwipe } from '@/composables/useGestures'
 import type { Scene } from '@/types'
 import { version as appVersion } from '../../package.json'
 
@@ -286,7 +299,7 @@ interface Props {
   currentSceneIndex: number
   totalPages: number
   currentPageIndex: number
-  /** Tablet / 7" panel: Edit buttons + Settings live in the menu (DL-011). */
+  /** Tablet and panel editing. Full Settings has a separate device gate. */
   canConfigure?: boolean
 }
 
@@ -303,6 +316,12 @@ const appIntegrations = useAppIntegrations()
 const settingsStore = useSettingsStore()
 const needsYou = useNeedsYouCount()
 const devicePrefs = useDevicePrefs()
+const TileLookPicker = defineAsyncComponent(() => import('./TileLookPicker.vue'))
+const showLooks = ref(false)
+function openLooks() {
+  menuOpen.value = false
+  showLooks.value = true
+}
 
 // Short landscape: the scene bar folds away after a few idle seconds (opt-in,
 // per device). Fullscreen and the menu button stay docked on the right.
@@ -328,7 +347,7 @@ function restartRailTimer() {
   countdownKey.value++
   countdownActive.value = true
   railTimer = setTimeout(() => {
-    if (menuOpen.value) { restartRailTimer(); return }
+    if (menuOpen.value || showLooks.value) { restartRailTimer(); return }
     railHidden.value = true
     countdownActive.value = false
   }, autoHideSeconds.value * 1000)
@@ -390,9 +409,11 @@ function segLogo(scene: Scene): string | null {
   return sceneLogo(scene, appIntegrations.value)
 }
 
-/** With more than 3 scenes only the active one keeps its name (DL-027) —
- *  the rest collapse to logo/icon/initial so more of them fit on screen. */
-const compactRail = computed(() => props.scenes.length > 3)
+// Keep names on wide rails and switch to icons when several full names
+// would force the active scene out of view. Includes long user-defined names.
+const railWidth = ref(0)
+const compactRail = computed(() => props.scenes.length > 3 &&
+  props.scenes.reduce((width, scene) => width + 58 + Math.min(150, scene.name.length * 8), 10) > railWidth.value)
 
 function sceneInitial(scene: Scene): string {
   return (scene.name.trim()[0] ?? '?').toUpperCase()
@@ -413,6 +434,16 @@ function selectScene(index: number) {
 // content, so the indicator tracks correctly no matter how far the rail
 // is scrolled. Re-measured on scene/list changes and rail resizes.
 const railRef = ref<HTMLElement | null>(null)
+// Preserve native scrolling for long scene lists. When the whole row fits
+// it can also switch scenes, even over a deck full of sliders and holds.
+const railFits = ref(false)
+useSwipe(railRef, {
+  onSwipeEnd(direction) {
+    if (!railFits.value || props.scenes.length < 2 || (direction !== 'LEFT' && direction !== 'RIGHT')) return
+    const count = props.scenes.length
+    selectScene((props.currentSceneIndex + (direction === 'LEFT' ? 1 : -1) + count) % count)
+  }
+})
 const segmentRefs = ref<HTMLElement[]>([])
 const gliderStyle = ref<Record<string, string>>({ opacity: '0' })
 
@@ -423,6 +454,7 @@ async function measureGlider() {
     gliderStyle.value = { opacity: '0' }
     return
   }
+  railFits.value = railRef.value.scrollWidth <= railRef.value.clientWidth + 1
   gliderStyle.value = {
     transform: `translateX(${el.offsetLeft}px)`,
     width: `${el.offsetWidth}px`,
@@ -434,12 +466,15 @@ async function measureGlider() {
 }
 
 let railObserver: ResizeObserver | null = null
-watch(() => [props.currentSceneIndex, props.scenes.length], measureGlider)
+watch(() => [props.currentSceneIndex, props.scenes.length, compactRail.value], measureGlider)
 onMounted(() => {
   measureGlider()
   scrollWaitingIntoView()
   if (typeof ResizeObserver !== 'undefined' && railRef.value) {
-    railObserver = new ResizeObserver(() => measureGlider())
+    railObserver = new ResizeObserver(([entry]) => {
+      if (entry?.contentRect.width) railWidth.value = entry.contentRect.width
+      measureGlider()
+    })
     railObserver.observe(railRef.value)
   }
 })
@@ -845,6 +880,7 @@ onUnmounted(() => {
   scrollbar-width: none;
 }
 .mc-scene-rail::-webkit-scrollbar { display: none; }
+.mc-scene-rail.swipe-scenes { touch-action: pan-y pinch-zoom; }
 
 .mc-glider {
   position: absolute;
@@ -908,7 +944,7 @@ onUnmounted(() => {
 }
 
 .mc-seg-label {
-  max-width: 96px;
+  max-width: clamp(96px, 20vw, 160px);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -1216,6 +1252,15 @@ onUnmounted(() => {
 
 /* --- Overflow menu ---------------------------------------------------------- */
 .mc-more-wrap { position: relative; flex: 0 0 auto; }
+.mc-style-btn {
+  flex: none; width: 44px; height: 44px; border-radius: 14px;
+  background: linear-gradient(145deg, #283a4c, #1b2338);
+  color: #8cf0d6; font-size: 1.0625rem; border: 1px solid #9bffe93d;
+}
+.mc-style-btn:active { filter: brightness(1.4); }
+@media (max-width: 409px) { .mc-fullscreen-wrap ~ .mc-style-btn { display: none; } }
+@media (max-width: 364px) { .mc-style-btn { display: none; } }
+.mc-look-name { margin-left: auto; color: #8cf0d6; font-size: .85em; }
 .mc-more-btn {
   position: relative;
   width: 44px;
@@ -1257,6 +1302,9 @@ onUnmounted(() => {
 }
 
 .mc-menu {
+  max-height: calc(100dvh - 86px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+  overflow-y: auto;
+  overscroll-behavior: contain;
   position: absolute;
   top: calc(100% + 6px);
   right: 0;

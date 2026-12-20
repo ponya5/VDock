@@ -1,0 +1,242 @@
+/* Keep the hit target stationary. All press effects are painted inside its clip. */
+.key-feedback {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  z-index: 3;
+  opacity: 0;
+  --light: var(--key-accent, var(--btn-brand, #a6ebff));
+  --beam: color-mix(in srgb, var(--light) 46%, transparent);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .key-feedback:not([data-motion="quiet"]) {
+    animation: key-trace 380ms ease-out;
+  }
+  .key-feedback[data-motion="sheen"] {
+    background: linear-gradient(112deg, transparent 23%, var(--beam) 45%, #fff8 48%, transparent 59%);
+    animation-name: key-glint;
+  }
+  .key-feedback[data-motion="shimmer"] {
+    animation-name: key-glint;
+    animation-duration: 480ms;
+  }
+  .key-feedback:is([data-motion="flare"],[data-motion="breathe"]) {
+    background: radial-gradient(ellipse, var(--beam), transparent 70%);
+    animation-name: key-flare;
+  }
+  .key-feedback[data-motion="breathe"] { animation-duration: 720ms; animation-direction: alternate; animation-iteration-count: 2; }
+  .key-feedback[data-motion="scan"] {
+    background: linear-gradient(transparent 43%, #adffca70 50%, transparent 57%);
+    animation-name: key-scan;
+  }
+  .key-feedback:is([data-motion="ripple"],[data-motion="echo"]) {
+    background: radial-gradient(closest-side, transparent 71%, var(--beam) 92%, #fff9 95%, transparent 100%);
+    animation-name: key-ripple;
+    animation-duration: 470ms;
+  }
+  .key-feedback[data-motion="echo"] {
+    background: repeating-radial-gradient(closest-side, transparent 0 26%, var(--beam) 31%, transparent 35%);
+    animation-duration: 540ms;
+  }
+  .key-feedback[data-motion="curtain"] {
+    background: linear-gradient(90deg, transparent, var(--beam) 43%, #fff9 50%, var(--beam) 57%, transparent);
+    animation-name: key-split;
+  }
+  .key-feedback:is([data-motion="rotate"],[data-motion="spin"],[data-motion="tilt"]) {
+    background: conic-gradient(from 0deg, transparent 65%, var(--beam), transparent);
+    animation-name: key-rotate;
+  }
+  .key-feedback[data-motion="spin"] { animation-duration: 260ms; animation-iteration-count: 2; }
+  .key-feedback[data-motion="tilt"] { animation-name: key-tilt; }
+  .key-feedback:is([data-motion="float"],[data-motion="bounce"]) {
+    background: linear-gradient(transparent 58%, var(--beam));
+    animation-name: key-rise;
+  }
+  .key-feedback[data-motion="bounce"] { animation-name: key-bounce; }
+  .key-feedback:is([data-motion="fade"],[data-motion="pulse"]) {
+    background: var(--beam);
+    animation-name: key-fade;
+  }
+  .key-feedback[data-motion="pulse"] { animation-duration: 210ms; animation-iteration-count: 2; }
+  .key-feedback:is([data-motion="slide"],[data-motion="wiggle"]) {
+    background: linear-gradient(90deg, var(--beam), transparent 38%);
+    animation-name: key-slide;
+  }
+  .key-feedback[data-motion="wiggle"] { animation-name: key-wiggle; }
+  .key-feedback[data-motion="scale"] {
+    box-shadow: inset 0 0 0 3px var(--light);
+    animation-name: key-ripple;
+  }
+}
+@keyframes key-trace {
+  12% { opacity: 1; box-shadow: inset 0 0 0 2px var(--light), inset 0 0 22px var(--beam); }
+  100% { opacity: 0; box-shadow: inset 0 0 0 1px transparent; }
+}
+@keyframes key-glint { from { transform: translateX(-80%); } 30% { opacity: .85; } to { transform: translateX(80%); } }
+@keyframes key-scan { from { opacity: .85; transform: translateY(-60%); } to { transform: translateY(60%); } }
+@keyframes key-ripple { from { transform: scale(.15); opacity: .94; } to { transform: scale(1.45); } }
+@keyframes key-flare { from { transform: scale(.45); opacity: .96; } to { transform: scale(2); } }
+@keyframes key-split { from { opacity: 1; transform: scaleX(.08); } to { transform: scaleX(2); } }
+@keyframes key-rotate { from { opacity: .85; transform: rotate(-90deg) scale(1.6); } to { transform: rotate(270deg) scale(1.6); } }
+@keyframes key-tilt { from { opacity: .9; transform: rotate(-50deg); } to { transform: rotate(50deg); } }
+@keyframes key-rise { from { opacity: 1; transform: translateY(18%); } to { transform: translateY(-85%); } }
+@keyframes key-bounce { 10%,70% { opacity: .85; } 40% { transform: translateY(-42%); } 78% { transform: translateY(-5%); } }
+@keyframes key-fade { 18% { opacity: .8; } }
+@keyframes key-slide { from { opacity: 1; transform: translateX(-12%); } to { transform: translateX(100%); } }
+@keyframes key-wiggle { 15%,65% { opacity: .9; transform: translateX(25%); } 40%,90% { transform: translateX(-10%); } }
+.motion-off .key-feedback { display: none; }
+
+/* Finishes share the picker, key and editor preview paint. */
+.deck-button-orbit {
+  --key-accent: #9eeadd;
+  background:
+    radial-gradient(ellipse at 100% 108%, #6ef7d232, transparent 59%),
+    repeating-radial-gradient(ellipse at 110% 118%, transparent 0 11%, #a6fbe021 11.3% 11.8%, transparent 12% 16%),
+    linear-gradient(138deg, #103743, #162432 66%, #1c3c42) !important;
+  border: 1px solid #b8fff548 !important;
+  box-shadow: inset 0 1px #d4ffff33, inset 0 -3px #001d2780, 0 4px 12px #080e164d;
+}
+.deck-button-prism {
+  --key-accent: #d7caff;
+  background:
+    linear-gradient(125deg, transparent 0 57%, #d7acff22 57.3%, transparent 79%),
+    linear-gradient(55deg, #8388ff46, transparent 48%),
+    linear-gradient(145deg, #493d79, #282442 60%, #57395e) !important;
+  border: 1px solid #d0c4ff5e !important;
+  box-shadow: inset 0 1px 1px #fefaff57, inset 0 -3px #241b42a8, 0 5px 14px #0707175c;
+}
+.deck-button-carbon {
+  --key-accent: #ffe3a0;
+  background:
+    radial-gradient(#b4c1de20 .8px, transparent 1px) 0 0 / 5px 5px,
+    linear-gradient(150deg, #373b42, #171a20) !important;
+  border: 1px solid #555961 !important;
+  box-shadow: inset 0 1px #ffffff42, inset 0 -5px #101116, 0 3px 9px #06091466;
+}
+.deck-button-carbon .button-content::before {
+  content: ''; position: absolute; top: 6%; width: 18%; height: 3px; border-radius: 3px;
+  background: var(--key-accent); box-shadow: 0 0 10px #fec96770; pointer-events: none;
+}
+:is(.deck-button-prism,.deck-button-carbon,.deck-button-orbit) .button-content .button-icon:has(svg) {
+  color: var(--key-accent);
+  background: transparent;
+  border-color: transparent;
+  box-shadow: none;
+}
+.deck-grid .deck-button.deck-button-glass {
+  background:
+    radial-gradient(ellipse at 50% -38%, color-mix(in srgb, var(--key-accent, var(--btn-brand, #abbdf3)) 20%, transparent), transparent 77%),
+    linear-gradient(154deg, #c0d7ff14, #11192833 45%, #1017215c),
+    var(--glass-key-base, #151e30a6) !important;
+  border: 1px solid #d0e2ff40 !important;
+  box-shadow: inset 0 1px #e9f5ff38, inset 0 -2px #080c162b, 0 4px 10px #0002;
+}
+.deck-grid .deck-button.deck-button-glass:active { border-color: var(--key-accent, #bdd1ff) !important; }
+.deck-grid .deck-button.deck-button-none {
+  background-image: linear-gradient(155deg, #ffffff1f, transparent 45%, #00000026);
+  box-shadow: inset 0 1px #ffffff30, inset 0 -3px #0002, 0 3px 8px #0002;
+}
+.deck-grid .button-placeholder.is-edit-mode { background: #18233466; border: 1px dashed #d9e8ff52; }
+.deck-grid .button-placeholder.is-edit-mode:hover { background: #4a9a9929; border-color: #92f1da; }
+
+/* Scene tabs stay in their measured boxes, including the active glider. */
+#app:not(.theme-day) :is(.mc-scene-rail, .pill-container) {
+  background: #0d1322cc; border-color: #c7d6ff29; box-shadow: inset 0 1px #ffffff0c;
+}
+#app :is(.mobile-chrome .mc-glider,.glass-pill-scene-selector .glider) {
+  background: linear-gradient(145deg, #435988, #394872 64%, #354165);
+  box-shadow: inset 0 1px #d6dfff4f, inset 0 0 0 1px #d4dbff30, 0 2px 8px #060f2345;
+}
+#app:not(.theme-day) .deck-header .header-background {
+  background: linear-gradient(180deg, #0f1626e6, #0d1323ad); border-color: #d5e0ff21;
+}
+#app:not(.theme-day) :is(.mc-more-btn, .mc-fullscreen-btn, .mc-page-btn, .deck-header .btn-icon-circle:not(.edit-active,.btn-exit)) {
+  background: linear-gradient(150deg, #273149, #1b2234);
+  color: #dbe5ff; border: 1px solid #dde7ff24;
+  box-shadow: inset 0 1px #ffffff0d;
+}
+#app .deck-header .btn-icon-circle { border-radius: 14px; }
+#app .mobile-agent-console .mac-action:not(.primary,.danger) { box-shadow: inset 0 1px #ffffff18, 0 3px 10px #0002; }
+#app .mobile-agent-console .mac-action { transition: filter 130ms ease, box-shadow 130ms ease; }
+#app .mobile-agent-console .mac-action:active { filter: brightness(1.25); box-shadow: inset 0 2px 8px #0005; }
+#app :is(.mobile-chrome button,.deck-header button,.settings-app button,.button-editor button):focus-visible {
+  outline: 2px solid #85dfd5; outline-offset: -2px;
+}
+
+/* Contrast stays local to the console so wallpapers stay visible in open cells. */
+#app:not(.theme-day) .mobile-agent-console .mac-side > .agent-status-banner:not(.state-permission) {
+  background:
+    radial-gradient(ellipse at 92% 0, color-mix(in srgb, var(--mac-brand, #89a6fa) 23%, transparent), transparent 74%),
+    linear-gradient(135deg, var(--asb-fill), transparent), #111a2bf0;
+  border-color: color-mix(in srgb, var(--asb-edge) 54%, #54637a);
+  box-shadow: inset 0 1px #ffffff24, 0 4px 12px #070a1036;
+}
+#app:not(.theme-day) .mobile-agent-console.state-offline .asb-word { color: #d5e0f2; }
+#app:not(.theme-day) .mobile-agent-console :is(.mac-recap, .mac-shortcut, .mac-action:not(.primary,.danger), .mac-link, .agent-view-toggle, .acr-item:not(.selected)) {
+  background: linear-gradient(145deg, #ffffff0e, transparent), #131c2ee8;
+  color: #ebf3ff; border-color: #b2c7ff47;
+  box-shadow: inset 0 1px #ffffff19, 0 3px 9px #0002;
+}
+#app:not(.theme-day) .mobile-agent-console .mac-shortcut-icon { color: #c3d6ff; }
+#app:not(.theme-day) .mobile-agent-console .acr-item.selected { background: #d7e3ff; color: #172642; }
+#app .mobile-agent-console :is(.mac-shortcut,.mac-link,.mac-action):active { transform: none; filter: brightness(1.22); }
+@media (prefers-reduced-motion: no-preference) {
+  #app .mobile-agent-console :is(.mac-shortcut,.mac-link,.mac-action) > svg { transition: translate 110ms ease; }
+  #app .mobile-agent-console :is(.mac-shortcut,.mac-link,.mac-action):active > svg { translate: 0 2px; }
+}
+
+/* Button authoring on the panel and on desktop */
+#app:not(.theme-day) :is(.modal.button-editor, .actions-sidebar, .edit-sidebar) {
+  background: linear-gradient(145deg, #1e2941, #141b2a 48%, #111826);
+  border: 1px solid #a8c1fa33;
+  box-shadow: 0 22px 72px #0006, inset 0 1px #ffffff14;
+}
+#app .modal.button-editor { width: min(680px, 96vw); border-radius: 22px; padding: clamp(14px, 2vw, 26px); }
+#app .button-editor .modal-header h2 { letter-spacing: -.03em; font-size: clamp(1.2rem, 2vw, 1.55rem); }
+#app .button-editor .modal-header :is(.close-btn,.save-profile-btn) { min-height: 44px; min-width: 44px; border-radius: 12px; }
+#app .button-editor .modal-header .save-profile-btn { background: #283b4a; color: #83ebd6; border: 1px solid #75e2cb3d; }
+#app .button-editor .modal-body { scrollbar-color: #687795 transparent; scrollbar-width: thin; padding-right: 8px; }
+#app .button-editor .modal-body > .form-group > label { font-weight: 600; font-size: .96rem; }
+#app .button-editor :is(.input,.select,.textarea) { border-radius: 11px; min-height: 44px; }
+#app .button-editor .modal-footer .btn-primary { background: #b1c4ff; color: #18203a; }
+#app .button-editor .modal-footer .btn { min-height: 44px; }
+#app .deck-grid .button-placeholder.is-edit-mode:not(.is-highlighted) {
+  border: 1px dashed #c1d8ff70; background: #94aff412;
+  color: #c4d3fa; box-shadow: inset 0 1px #ffffff15;
+  transform: none;
+}
+#app .deck-grid .button-placeholder.is-edit-mode:not(.is-highlighted):hover {
+  background: #84e8d32b; border-color: #7de6d5; color: #a0f4e7;
+}
+#app .button-placeholder.is-edit-mode > svg { transition: rotate .18s ease, background .18s ease; }
+#app .button-placeholder.is-edit-mode:active > svg { rotate: 90deg; background: #80ebdc33; }
+@media (prefers-reduced-motion: no-preference) {
+  .button-editor, .quick-add-modal { animation: editor-open 210ms cubic-bezier(.18,.84,.29,1); }
+}
+@keyframes editor-open { from { opacity: 0; translate: 0 10px; } }
+
+/* Finish-specific moving parts stay inside the original key rectangle. */
+@media (prefers-reduced-motion: no-preference) {
+  .key-feedback[data-motion="meter"] {
+    inset: 6% 9% auto;
+    height: clamp(5px, 8%, 12px);
+    border-radius: 2px;
+    background: linear-gradient(to right, #ffe5a7, #ffb552 74%, #ff7752);
+    mask: repeating-linear-gradient(to right, #000 0 5%, transparent 5% 6.25%);
+    animation: key-meter 570ms steps(16) both;
+  }
+  .deck-button-orbit .key-feedback[data-motion="ripple"] {
+    background: repeating-radial-gradient(closest-side, transparent 0 21%, #94ffe63d 24%, #9bffe9c9 26%, transparent 28% 36%);
+    animation-duration: 560ms;
+  }
+  .deck-button-prism .key-feedback[data-motion="curtain"] {
+    background: linear-gradient(116deg, transparent 15%, #88e9ff70 33%, #ccf3ff 34%, transparent 37% 61%, #ffe8ff 64%, #ee94ffc9 65%, transparent 82%);
+    animation-duration: 480ms;
+  }
+}
+@keyframes key-meter {
+  0% { opacity: 1; clip-path: inset(0 100% 0 0); }
+  36%, 52% { opacity: 1; clip-path: inset(0); }
+  100% { opacity: .1; clip-path: inset(0 100% 0 0); }
+}

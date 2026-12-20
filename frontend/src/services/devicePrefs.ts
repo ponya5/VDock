@@ -1,4 +1,7 @@
 import { reactive, watch } from 'vue'
+import { tileLooks, type TileLook } from '@/utils/tileLook'
+import { keyMotions, familiarMotions } from '@/utils/keyMotion'
+import type { ButtonAnimation } from '@/types'
 
 /**
  * DL-147 — presentation preferences that belong to THIS browser/device only.
@@ -12,6 +15,8 @@ export interface DevicePrefs {
   touchMode: 'auto' | 'normal' | 'touch-friendly' | 'tablet'
   layout: 'fit' | 'designed'
   keepAwake: boolean
+  tileLook?: TileLook
+  tileMotion?: ButtonAnimation
 }
 
 export const DEVICE_PREFS_KEY = 'vdock_device_prefs'
@@ -29,6 +34,8 @@ function read(): DevicePrefs {
       touchMode: TOUCH_MODES.includes(raw.touchMode) ? raw.touchMode : DEFAULTS.touchMode,
       layout: LAYOUTS.includes(raw.layout) ? raw.layout : DEFAULTS.layout,
       keepAwake: typeof raw.keepAwake === 'boolean' ? raw.keepAwake : DEFAULTS.keepAwake,
+      tileLook: tileLooks.find(item => item.id === raw.tileLook)?.id,
+      tileMotion: [...keyMotions, ...familiarMotions].find(([id]) => id === raw.tileMotion)?.[0],
     }
   } catch {
     return { ...DEFAULTS }

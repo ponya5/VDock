@@ -1,5 +1,6 @@
+import { canOpenSettings } from '@/utils/settingsAccess'
 import { ref, computed } from 'vue'
-import { useDashboardStore } from '@/stores/dashboard'
+import { useDashboardStore, styleNewKey } from '@/stores/dashboard'
 import { useSettingsStore } from '@/stores/settings'
 import { useProfilesStore } from '@/stores/profiles'
 import { useNotificationsStore } from '@/stores/notifications'
@@ -71,10 +72,10 @@ export function useButtonActions() {
         {
           duration: 12000,
           actions: [
-            {
+            ...(canOpenSettings() ? [{
               label: 'Choose app location', primary: true,
               handler: () => { void openAppLocationSettings() },
-            },
+            }] : []),
             ...(download ? [{ label: 'Download', handler: () => { window.open(download, '_blank', 'noopener') } }] : []),
           ],
         },
@@ -376,7 +377,7 @@ export function useButtonActions() {
         },
         enabled: true
       }
-      editingButton.value = button
+      editingButton.value = withDefaults(button)
     }
   }
 
@@ -404,6 +405,7 @@ export function useButtonActions() {
       enabled: true
     }
     
+    withDefaults(newButton)
     if (currentProfile.value) {
       const updatedProfile = {
         ...currentProfile.value,
@@ -608,10 +610,14 @@ export function useButtonActions() {
     }
   }
 
+  function withDefaults(button: Button): Button {
+    return styleNewKey(button, settingsStore)
+  }
+
   function resolveButtonForAction(action: any, position: { row: number; col: number }): Button {
     const preset = presetRegistry.find((p) => p.id === action.id || p.name === action.name)
     if (preset) {
-      return presetToButton(preset, position)
+      return withDefaults(presetToButton(preset, position))
     }
 
     // Catalog entries (AI, Developer, and anything an integration pack adds)
@@ -622,10 +628,10 @@ export function useButtonActions() {
       actionCatalogStore.byId[action.id] ??
       actionCatalogStore.actions.find((s) => s.label === action.name)
     if (spec) {
-      return catalogSpecToButton(spec, position)
+      return withDefaults(catalogSpecToButton(spec, position))
     }
 
-    return createFallbackButton(action, position)
+    return withDefaults(createFallbackButton(action, position))
   }
 
   return {

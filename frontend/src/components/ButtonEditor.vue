@@ -766,116 +766,40 @@
           </select>
         </div>
 
-        <div class="form-group">
-          <label>Button Design</label>
-          <ButtonDesignPicker v-model="buttonDesign" />
-          <button
-            class="btn btn-secondary"
-            style="align-self: flex-start; margin-top: var(--spacing-xs)"
-            @click="showAssetPicker = 'background'"
-            title="Browse Background Assets"
-          >
-            <FontAwesomeIcon :icon="['fas', 'palette']" /> Backgrounds
-          </button>
-          
-          <!-- Visual Effect Preview Box -->
-          <div class="animation-preview-container">
-            <div class="animation-preview-label">Preview:</div>
-            <div 
-              class="animation-preview-box"
-              :class="{
-                'deck-button-glass': buttonDesign === 'glass',
-                'deck-button-neumorphism': buttonDesign === 'neumorphism',
-                'deck-button-gradient': buttonDesign === 'gradient',
-                'deck-button-glow': buttonDesign === 'glow',
-                'deck-button-3d': buttonDesign === '3d',
-                'deck-button-neon': buttonDesign === 'neon',
-                'deck-button-metallic': buttonDesign === 'metallic',
-                'deck-button-liquid': buttonDesign === 'liquid',
-                'deck-button-holographic': buttonDesign === 'holographic',
-                'deck-button-shadow': buttonDesign === 'shadow',
-                'deck-button-emissive': buttonDesign === 'emissive',
-                'deck-button-glowglass': buttonDesign === 'glowglass',
-                'deck-button-gem': buttonDesign === 'gem',
-                'deck-button-neonrim': buttonDesign === 'neonrim',
-                'deck-button-watermark': buttonDesign === 'watermark',
-                'deck-button-deckkey': buttonDesign === 'deckkey',
-                'deck-button-statuskey': buttonDesign === 'statuskey',
-                'deck-button-fullart': buttonDesign === 'fullart',
-                'deck-button-folder': buttonDesign === 'folder',
-                'deck-button-sunset': buttonDesign === 'sunset',
-                'deck-button-ocean': buttonDesign === 'ocean',
-                'deck-button-candy': buttonDesign === 'candy',
-                'deck-button-terminal': buttonDesign === 'terminal',
-                'deck-button-midnight': buttonDesign === 'midnight',
-                'deck-button-paper': buttonDesign === 'paper',
-                'deck-button-outline': buttonDesign === 'outline'
-              }"
-              :style="buttonDesign === 'gradient' && editedButton.style?.gradient ? { background: editedButton.style.gradient } : {}"
-            >
-              <FontAwesomeIcon 
-                v-if="editedButton.icon" 
-                :icon="editedButton.icon" 
-                class="preview-icon"
-              />
-              <span v-else class="preview-placeholder">Button</span>
-            </div>
+        <section class="button-appearance">
+          <div class="editor-live">
+            <LiveKeyPreview :button="editedButton" :replay="previewReplay" />
           </div>
-        </div>
-
-        <div v-if="buttonDesign === 'gradient'" class="form-group">
-          <label>Custom Gradient</label>
-          <input 
-            v-model="editedButton.style.gradient" 
-            type="text" 
-            class="input" 
-            placeholder="linear-gradient(135deg, #667eea 0%, #764ba2 100%)"
-          />
-        </div>
-
-        <div class="form-group">
-          <label>Animation</label>
-          <select v-model="editedButton.style.animation" class="select">
-            <option value="none">None</option>
-            <option value="pulse">Pulse</option>
-            <option value="shimmer">Shimmer</option>
-            <option value="bounce">Bounce</option>
-            <option value="rotate">Rotate</option>
-            <option value="wiggle">Wiggle</option>
-            <option value="float">Float</option>
-            <option value="scale">Scale</option>
-            <option value="slide">Slide</option>
-            <option value="fade">Fade</option>
-            <option value="spin">Spin</option>
-          </select>
-          
-          <!-- Animation Preview Box -->
-          <div class="animation-preview-container">
-            <div class="animation-preview-label">Preview:</div>
-            <div 
-              class="animation-preview-box"
-              :class="{
-                'btn-pulse': editedButton.style?.animation === 'pulse',
-                'btn-shimmer': editedButton.style?.animation === 'shimmer',
-                'btn-bounce': editedButton.style?.animation === 'bounce',
-                'btn-rotate': editedButton.style?.animation === 'rotate',
-                'btn-wiggle': editedButton.style?.animation === 'wiggle',
-                'btn-float': editedButton.style?.animation === 'float',
-                'btn-scale': editedButton.style?.animation === 'scale',
-                'btn-slide': editedButton.style?.animation === 'slide',
-                'btn-fade': editedButton.style?.animation === 'fade',
-                'btn-spin': editedButton.style?.animation === 'spin'
-              }"
+          <div class="form-group">
+            <label>Button Design</label>
+            <ButtonDesignPicker v-model="buttonDesign" @update:model-value="previewReplay++" />
+            <button
+              class="btn btn-secondary"
+              style="align-self: flex-start; margin-top: var(--spacing-xs)"
+              @click="showAssetPicker = 'background'"
+              title="Browse Background Assets"
             >
-              <FontAwesomeIcon 
-                v-if="editedButton.icon" 
-                :icon="editedButton.icon" 
-                class="preview-icon"
-              />
-              <span v-else class="preview-placeholder">Button</span>
-            </div>
+              <FontAwesomeIcon :icon="['fas', 'palette']" /> Backgrounds
+            </button>
+
           </div>
-        </div>
+
+          <div v-if="buttonDesign === 'gradient'" class="form-group">
+            <label>Custom Gradient</label>
+            <input
+              v-model="editedButton.style.gradient"
+              type="text"
+              class="input"
+              placeholder="linear-gradient(135deg, #667eea 0%, #764ba2 100%)"
+            />
+          </div>
+
+          <div class="form-group">
+            <label>Press animation</label>
+            <KeyMotionPicker v-model="selectedMotion" @update:model-value="previewReplay++" :finish="buttonDesign === 'byaction' ? actionFinish(editedButton.action) : buttonDesign as EffectType" />
+          </div>
+
+        </section>
 
         <!-- Action-specific configuration -->
         <div v-if="actionType === 'url'" class="form-group">
@@ -1717,6 +1641,10 @@ import MediaPicker from './MediaPicker.vue'
 import AssetPicker from './AssetPicker.vue'
 import ButtonActionsSidebar from './ButtonActionsSidebar.vue'
 import SubActionEditor from './SubActionEditor.vue'
+import LiveKeyPreview from './LiveKeyPreview.vue'
+import KeyMotionPicker from './KeyMotionPicker.vue'
+import { pressMotion, setPressMotion } from '@/utils/keyMotion'
+import { actionFinish } from '@/utils/buttonVisual'
 import ButtonDesignPicker from './ButtonDesignPicker.vue'
 import { useActionCatalogStore, type ActionSpec } from '@/stores/actionCatalog'
 import CatalogConfigFields from './CatalogConfigFields.vue'
@@ -1743,6 +1671,12 @@ const emit = defineEmits<{
 }>()
 
 const editedButton = ref<Button>(JSON.parse(JSON.stringify(props.button)))
+editedButton.value.style ??= {}
+const previewReplay = ref(0)
+const selectedMotion = computed({
+  get: () => pressMotion(editedButton.value),
+  set: (value: string) => setPressMotion(editedButton.value, value)
+})
 
 // DL-166: the Category override only matters on AI coding scenes (those with state-aware agent actions).
 const sceneStore = useDashboardStore()
@@ -4053,44 +3987,13 @@ onUnmounted(() => {
   text-align: center;
 }
 
-/* Animation Preview Styles */
-.animation-preview-container {
-  margin-top: var(--spacing-md);
-  padding: var(--spacing-md);
-  background-color: var(--color-surface);
-  border-radius: var(--radius-md);
-  border: 1px solid var(--color-border);
+.editor-live {
+  position: sticky; top: 0; z-index: 5; margin-bottom: 12px; padding: 8px;
+  border: 1px solid #334866; border-radius: 16px; background: #101929;
 }
-
-.animation-preview-label {
-  font-size: clamp(0.68rem, 2vw + 0.42rem, 1.02rem);
-  font-weight: 500;
-  color: var(--color-text-secondary);
-  margin-bottom: var(--spacing-sm);
-}
-
-.animation-preview-box {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 80px;
-  height: 80px;
-  background-color: var(--color-surface-solid);
-  border: 2px solid var(--color-border);
-  border-radius: var(--radius-md);
-  margin: 0 auto;
-  transition: all var(--transition-fast);
-}
-
-.preview-icon {
-  font-size: clamp(1.60rem, 2vw + 1.00rem, 2.40rem);
-  color: var(--color-primary);
-}
-
-.preview-placeholder {
-  font-size: clamp(0.70rem, 2vw + 0.44rem, 1.05rem);
-  font-weight: 500;
-  color: var(--color-text-secondary);
+.button-appearance :deep(button) { scroll-margin-top: 112px; }
+@media (max-height: 620px) {
+  .editor-live { --sample-h: 62px; --sample-w: 80px; }
 }
 
 /* ── Multi-action / toggle / slider editors ── */

@@ -24,6 +24,24 @@
         </div>
       </section>
 
+      <nav class="appearance-links" aria-label="Customize your deck">
+        <button v-for="item in shortcuts" :key="item.page" type="button" :class="'preview-' + item.page"
+          @click="emit('navigate', { section: 'appearance', page: item.page })">
+          <span class="setting-art" aria-hidden="true">
+            <template v-if="item.page === 'buttons'">
+              <span class="mini-tile deck-button-orbit"><FontAwesomeIcon :icon="['fas','play']" /></span>
+              <span class="mini-tile deck-button-prism"><FontAwesomeIcon :icon="['fas','bolt']" /></span>
+            </template>
+            <template v-else-if="item.page === 'layout'">
+              <span class="mini-layout"><i v-for="n in 5" :key="n"></i></span>
+            </template>
+            <template v-else-if="item.page === 'screensaver'">
+              <span class="mini-meter"><i v-for="(height,i) in [20,34,65,42,83,51,35,72,87,44,62,26,35]" :key="i" :style="{ height: height+'%' }"></i></span>
+            </template>
+          </span>
+          <span class="shortcut-caption">{{ item.name }} <FontAwesomeIcon :icon="['fas','arrow-right']" /></span>
+        </button>
+      </nav>
       <section class="panel" id="quick-switches">
         <div class="panel-head"><h2>Quick switches</h2></div>
         <div class="panel-body">
@@ -81,6 +99,12 @@ import { useAutoSceneSwitching, setAutoSceneSwitching } from '@/composables/useA
 import { useDeviceClass } from '@/composables/useDeviceClass'
 import type { SettingsRoute } from '@/settings/registry'
 
+const shortcuts = [
+  { page: 'buttons', name: 'Buttons' },
+  { page: 'layout', name: 'Layout' },
+  { page: 'background', name: 'Background' },
+  { page: 'screensaver', name: 'Screen saver' },
+]
 const emit = defineEmits<{ navigate: [target: SettingsRoute] }>()
 
 const settingsStore = useSettingsStore()

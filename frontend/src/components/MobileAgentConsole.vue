@@ -130,11 +130,16 @@
         v-for="shortcut in visibleShortcuts"
         :key="shortcut.button.id"
         type="button"
-        :class="[isQuiet(shortcut) ? 'mac-link' : 'mac-shortcut', { highlighted: shortcut.isHighlighted }]"
+        :class="[isQuiet(shortcut) ? 'mac-link' : 'mac-shortcut', { highlighted: shortcut.isHighlighted },
+          shortcutFinish(shortcut) && 'deck-button-' + shortcutFinish(shortcut)]"
         :disabled="runningShortcutId !== null"
         :title="shortcut.button.tooltip || shortcut.label"
+        @pointerdown="previewPress(shortcut)"
         @click="runShortcut(shortcut)"
       >
+        <span v-if="pressed?.id === shortcut.button.id && settingsStore.animationsEnabled"
+          :key="pressed.seq" class="key-feedback" :data-motion="pressed.motion" aria-hidden="true"
+          @animationend="pressed = null" />
         <FontAwesomeIcon
           :icon="runningShortcutId === shortcut.button.id ? ['fas', 'spinner'] : shortcut.icon"
           :spin="runningShortcutId === shortcut.button.id"
@@ -170,7 +175,9 @@
 </template>
 
 <script setup lang="ts">
-import { computed, nextTick, onBeforeUnmount, onMounted, ref, toRef, watch, watchEffect } from 'vue'
+import { computed, inject, nextTick, onBeforeUnmount, onMounted, ref, toRef, watch, watchEffect } from 'vue'
+import { mobileTileMotion, mobileTileLook, tileFinish } from '@/utils/tileLook'
+import { motionForFinish } from '@/utils/keyMotion'
 import { FontAwesomeIcon } from '@fortawesome/vue-fontawesome'
 import type { Button, Scene } from '@/types'
 import { useDashboardStore } from '@/stores/dashboard'
@@ -397,6 +404,19 @@ const visibleLinks = computed(() => (showsGroups.value ? [] : linkShortcuts.valu
 function isQuiet(shortcut: ConsoleShortcut): boolean {
   return shortcut.isLink || (showsGroups.value && selectedId.value === 'links')
 }
+const look = inject(mobileTileLook, null)
+const localMotion = inject(mobileTileMotion, null)
+const pressed = ref<{ id: string; seq: number; motion: string } | null>(null)
+function shortcutFinish(shortcut: ConsoleShortcut) {
+  if (!look || isQuiet(shortcut)) return
+  return tileFinish(look.value, shortcut.button.action)
+}
+function previewPress(shortcut: ConsoleShortcut) {
+  const finish = shortcutFinish(shortcut)
+  if (!isQuiet(shortcut) && (finish || localMotion?.value) && settingsStore.animationsEnabled && localMotion?.value !== 'quiet') {
+    pressed.value = { id: shortcut.button.id, seq: (pressed.value?.seq ?? 0) + 1, motion: motionForFinish(localMotion?.value ?? 'none', finish) }
+  }
+}
 const sessionBadge = computed<'working' | 'permission' | null>(() =>
   displayState.value === 'working' || displayState.value === 'permission' ? displayState.value : null)
 
@@ -472,6 +492,15 @@ trackAgentSurfaceVisibility(
   overscroll-behavior: contain;
   padding: 10px 12px calc(10px + env(safe-area-inset-bottom, 0px));
   color: #e5e7eb;
+}
+
+/* The browser stops checking touch-action at the nearest scroll container.
+   Each vertical scroller needs its own horizontal gesture reservation. */
+.mobile-agent-console,
+.mac-side,
+.mac-shortcuts,
+.mac-recap.expanded .mac-recap-text {
+  touch-action: pan-y pinch-zoom;
 }
 
 /* Two regions: status + state actions (.mac-side) and the shortcuts (.mac-main).
@@ -714,6 +743,7 @@ trackAgentSurfaceVisibility(
 .mac-shortcuts > * { scroll-snap-align: start; }
 
 .mac-shortcut {
+  position: relative;
   -webkit-user-select: none;
   user-select: none;
   min-width: 0;

@@ -80,9 +80,12 @@ describe('44 px phone and tablet targets', () => {
     expect(phoneRule(toast, '\\.details-toggle')).toBe(true)
   })
 
-  it('extends the slider quick-jump chip hit area on phones without resizing it', () => {
+  it('keeps the slider drag band and preset targets separate on phones', () => {
     const slider = read('components/SliderButtonFace.vue')
-    expect(slider).toMatch(/device-phone[^{]*\.slider-preset::before\s*\{[^}]*inset:\s*-14px -2px/)
+    expect(slider).toMatch(/\.slider-track\s*\{[^}]*height: 48px/)
+    expect(slider).toMatch(/\.slider-preset\s*\{[^}]*height: 44px/)
+    expect(slider).toMatch(/\.slider-choices\s*\{[^}]*width: 44px;[^}]*height: 44px/)
+    expect(slider).not.toContain('.slider-preset::before')
   })
 
   it('makes the Mission Control close button 44 px', () => {

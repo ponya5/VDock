@@ -5,6 +5,8 @@
     :class="buttonClasses"
     :style="buttonStyle"
     :data-mark="watermarkGlyph"
+    :data-command="mediaCommand"
+    :data-latched="latched || undefined"
     :draggable="isEditMode"
     @click="handleClick"
     @contextmenu.prevent="handleRightClick"
@@ -203,7 +205,7 @@
     </button>
 
     <div
-      v-if="liveState?.badge && !isEditMode"
+      v-if="liveState?.badge && !isEditMode && button.action?.type !== 'slider'"
       class="button-badge"
       :class="`tone-${liveState.tone || 'normal'}`"
     >
@@ -219,13 +221,14 @@
       {{ button.tooltip }}
     </div>
 
-    <!-- Ripple container -->
-    <span class="ripple-container" aria-hidden="true"></span>
+    <!-- A new press restarts the effect without accumulating nodes on rapid taps. -->
+    <span v-if="pressCount && settingsStore.animationsEnabled" :key="pressCount" class="key-feedback" :class="{ 'btn-shimmer': motion === 'shimmer' }" :data-motion="motion" @animationend="pressCount = 0" aria-hidden="true" />
   </div>
 </template>
 
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, ref, inject } from 'vue'
+import { mobileTileMotion, mobileTileLook, tileFinish } from '@/utils/tileLook'
 import type { Button } from '@/types'
 import { FontAwesomeIcon } from '@fortawesome/vue-fontawesome'
 import { useDoubleTap, useLongPress } from '@/composables/useGestures'
@@ -240,6 +243,7 @@ import NowPlayingButtonFace from './NowPlayingButtonFace.vue'
 import TimeOptionsButton from './TimeOptionsButton.vue'
 import WeatherQueryButton from './WeatherQueryButton.vue'
 import CalendarButton from './CalendarButton.vue'
+import { motionForFinish, pressMotion } from '@/utils/keyMotion'
 import conditionalState from '@/services/conditionalState'
 import { evaluateRules } from '@/services/buttonRules'
 import timerButtons from '@/services/timerButtons'
@@ -395,8 +399,14 @@ const rulePatch = computed(() => {
  * configured on-icon/on-color/on-label; side 0 the off- set. The backend owns
  * the state — this only paints what `buttonStateStore` already recorded.
  */
+const mobileLook = inject(mobileTileLook, null)
+const localFinish = computed(() => {
+  if (!mobileLook || props.isEditMode || props.isPlaceholder) return
+  return tileFinish(mobileLook.value, props.button.action)
+})
 const resolvedVisual = computed(() => {
   const vis = resolveButtonVisual(props.button)
+  if (localFinish.value) vis.effect.type = localFinish.value
   const cfg = props.button.action?.config
   let out = vis
 
@@ -430,6 +440,13 @@ const resolvedVisual = computed(() => {
     }
   }
 
+  if (mediaCommand.value === 'volume_mute' && conditionalState.volume.seen && !out.label.secondary) {
+    out = {
+      ...out,
+      label: { ...out.label, secondary: conditionalState.volume.muted ? 'Muted' : 'Sound on' }
+    }
+  }
+
   // A rule's icon override beats even the toggle's per-side icon — the
   // rule is the more specific, state-driven user config.
   const iconOverride = rulePatch.value?.icon
@@ -457,9 +474,22 @@ const ownsTouch = computed(() => {
   return action.trigger === 'press' || !!action.release_action || isHoldAction.value
 })
 
+const mediaCommand = computed(() => props.button.action?.type === 'cross_platform'
+  ? props.button.action.config?.action : undefined)
+
+const latched = computed(() => {
+  if (mediaCommand.value === 'volume_mute') return conditionalState.volume.muted
+  if (mediaCommand.value === 'media_play_stop') return conditionalState.nowPlaying.playing
+  return liveState.value?.toggleSide === 1
+})
+
+const localMotion = inject(mobileTileMotion, null)
+const motion = computed(() => motionForFinish(
+  localMotion?.value ?? (localFinish.value ? 'none' : pressMotion(props.button)), resolvedVisual.value.effect.type
+))
+
 const buttonClasses = computed(() => {
   const vis = resolvedVisual.value
-  const anim = props.button.layers?.behaviour ?? props.button.style?.animation ?? 'none'
 
   return {
     'shape-rectangle': props.button.shape === 'rectangle',
@@ -471,6 +501,9 @@ const buttonClasses = computed(() => {
     'is-placeholder': props.isPlaceholder,
     'edit-mode': props.isEditMode,
     'has-action': !!props.button.action,
+    'is-slider': props.button.action?.type === 'slider',
+    'motion-off': !settingsStore.animationsEnabled,
+    'deck-button-none': vis.effect.type === 'none',
     'is-hold': ownsTouch.value && !props.isEditMode,
     'disabled': !props.button.enabled,
     'deck-button-enhanced': props.button.style?.enhanced,
@@ -510,17 +543,10 @@ const buttonClasses = computed(() => {
     'deck-button-paper': vis.effect.type === 'paper',
     'deck-button-outline': vis.effect.type === 'outline',
 
-    // Animations (mapped from behaviour layer or legacy style.animation)
-    'btn-pulse': anim === 'pulse',
-    'btn-shimmer': anim === 'shimmer',
-    'btn-bounce': anim === 'bounce',
-    'btn-rotate': anim === 'rotate',
-    'btn-wiggle': anim === 'wiggle',
-    'btn-float': anim === 'float',
-    'btn-scale': anim === 'scale',
-    'btn-slide': anim === 'slide',
-    'btn-fade': anim === 'fade',
-    'btn-spin': anim === 'spin',
+    'deck-button-orbit': vis.effect.type === 'orbit',
+    'deck-button-prism': vis.effect.type === 'prism',
+    'deck-button-carbon': vis.effect.type === 'carbon',
+    'press-still': motion.value === 'quiet',
 
     // Conditional-style rule patch (DL-122): ring tint + dim.
     'rule-tone-warning': rulePatch.value?.tone === 'warning',
@@ -816,7 +842,6 @@ let pressFiredOnDown = false
 let releasePending = false
 
 function handlePointerDown(event: PointerEvent) {
-  triggerRipple(event)
   downTarget = event.target
   downPointerType = event.pointerType
   if (props.isEditMode) {
@@ -833,6 +858,10 @@ function handlePointerDown(event: PointerEvent) {
   if (!props.button.enabled || props.isPlaceholder) return
   const action = props.button.action
   if (!action || action.type === 'slider') return // slider owns its pointer lifecycle
+
+  vibrate(50)
+  playPressSound()
+  replayFeedback()
 
   // A hold action (catalog press:'hold') is push-to-talk without a configured
   // release_action: down starts it, up stops it.
@@ -891,30 +920,12 @@ function handleDragEnd() {
   // Clean up any drag state if needed
 }
 
-function triggerRipple(event: PointerEvent) {
-  if (!buttonRef.value) return
-  // Call haptics + press sound on press (non-placeholder, non-edit-mode)
-  if (!props.isEditMode && props.button.enabled && !props.isPlaceholder) {
-    vibrate(50)
-    playPressSound()
-  }
-
-  const btn = buttonRef.value
-  const rect = btn.getBoundingClientRect()
-  const x = event.clientX - rect.left
-  const y = event.clientY - rect.top
-
-  const ripple = document.createElement('span')
-  ripple.className = 'ripple-wave'
-  ripple.style.left = `${x}px`
-  ripple.style.top = `${y}px`
-
-  const container = btn.querySelector('.ripple-container')
-  if (container) {
-    container.appendChild(ripple)
-    ripple.addEventListener('animationend', () => ripple.remove(), { once: true })
-  }
+const pressCount = ref(0)
+function replayFeedback() {
+  if (settingsStore.animationsEnabled && motion.value !== 'quiet') pressCount.value++
+  else pressCount.value = 0
 }
+defineExpose({ replayFeedback })
 </script>
 
 <style scoped>
@@ -933,7 +944,7 @@ function triggerRipple(event: PointerEvent) {
   border-radius: var(--btn-radius);
   background-color: var(--btn-bg);
   cursor: pointer;
-  transition: all 0.2s ease;
+  transition: border-color 140ms ease, box-shadow 140ms ease;
   overflow: hidden;
   user-select: none;
   min-width: 60px;
@@ -944,6 +955,15 @@ function triggerRipple(event: PointerEvent) {
     0 10px 24px rgba(8, 6, 30, 0.28);
   /* Lets the label react to the real rendered button height (below). */
   container-type: size;
+}
+
+/* Touch sizing is bounded by the cell even for a large merged key. */
+html:is(.device-phone, .device-tablet, .device-panel) .deck-button:not(.is-placeholder) {
+  min-width: min(100%, 48px);
+  min-height: min(100%, 60px);
+  max-width: 100%;
+  max-height: 100%;
+  -webkit-tap-highlight-color: transparent;
 }
 
 /* Hold / press-on-down keys keep their finger: no browser pan, no pointercancel. */
@@ -961,7 +981,7 @@ function triggerRipple(event: PointerEvent) {
 
 /* Press state */
 .deck-button:not(.edit-mode):not(.is-placeholder):not(.disabled):active {
-  transform: scale(0.96);
+  filter: brightness(0.9);
   box-shadow:
     inset 0 1px 0 rgba(255, 255, 255, 0.12),
     0 6px 16px rgba(8, 6, 30, 0.3);
@@ -1003,22 +1023,6 @@ function triggerRipple(event: PointerEvent) {
 .deck-button.is-placeholder .button-content::after {
   display: none;
 }
-
-.deck-button-glass {
-  background: var(--glass-bg, rgba(255, 255, 255, 0.05));
-  backdrop-filter: var(--glass-blur, blur(10px));
-  -webkit-backdrop-filter: var(--glass-blur, blur(10px));
-  border: 1px solid var(--glass-border, rgba(255, 255, 255, 0.1));
-  box-shadow: var(--glass-shadow, 0 8px 32px rgba(0, 0, 0, 0.1));
-}
-
-.deck-button-glass:hover:not(.edit-mode):not(.is-placeholder) {
-  background: rgba(255, 255, 255, 0.15);
-  box-shadow: var(--glass-shadow, 0 8px 32px rgba(0, 0, 0, 0.1)), var(--glass-glow, 0 0 15px rgba(255, 255, 255, 0.3));
-}
-
-/* Rich card styles (glowglass / gem / neonrim / watermark) live in
-   assets/styles/main.css with the other deck-button-* effect classes. */
 
 /* Edit affordances — always visible in edit mode (touchscreens have no
    hover): a red minus badge top-left deletes, two glass circles top-right
@@ -1129,11 +1133,48 @@ html.device-tablet .copy-btn {
   box-sizing: border-box;
   color: #eef2fa;
   font-weight: 500;
-  transition: transform 0.2s ease;
+  transition: transform 120ms ease-out;
 }
 
-.deck-button:not(.edit-mode):not(.is-placeholder):not(.disabled):hover .button-content {
-  transform: translateY(-2%);
+@media (prefers-reduced-motion: no-preference) {
+  .deck-button:not(.edit-mode, .is-placeholder, .disabled, .press-still, .motion-off, .is-slider):active .button-content {
+    transform: translateY(2px);
+    transition-duration: 75ms;
+  }
+
+  .deck-button[data-command="media_previous"] { --press-x: -4px; }
+  .deck-button[data-command="media_next"] { --press-x: 4px; }
+  .deck-button[data-command="volume_up"] { --press-y: -3px; }
+  .deck-button[data-command="volume_down"] { --press-y: 3px; }
+
+  .deck-button:not(.edit-mode, .is-placeholder, .disabled, .press-still, .motion-off):active .button-icon {
+    translate: var(--press-x, 0) var(--press-y, 0);
+  }
+
+  .button-icon { transition: translate 90ms ease-out; }
+}
+
+.deck-button.is-hold:active .button-content,
+.deck-button[data-latched] .button-content {
+  outline: 2px solid var(--key-accent, #b9dfab);
+  outline-offset: -3px;
+}
+
+.deck-button[data-command="volume_mute"] { --key-accent: #ffca98; }
+.deck-button[data-command="media_play_stop"] { --key-accent: #d4e9a9; }
+.deck-button:is([data-command="volume_up"], [data-command="volume_down"]) { --key-accent: #aee1c5; }
+.deck-button:is([data-command="media_next"], [data-command="media_previous"]) { --key-accent: #bbd5fa; }
+
+.deck-button:is(.deck-button-glass, .deck-button-statuskey, .deck-button-deckkey, .deck-button-ocean) .button-icon {
+  color: var(--key-accent, var(--btn-brand, #e4ebf4));
+}
+
+.deck-button.is-slider > .button-content {
+  padding: 0 !important;
+}
+
+.deck-button.is-slider .button-content::after {
+  display: none;
 }
 
 /* Special action types that render full content */
@@ -1172,6 +1213,22 @@ html.device-tablet .copy-btn {
 .button-icon video {
   object-fit: contain;
   border-radius: var(--radius-sm);
+}
+
+/* The transport glyph is the control. Keep custom images and logo tiles intact. */
+.deck-button:is([data-command^="media_"], [data-command^="volume_"]) .button-content .button-icon:has(.fontawesome-icon) {
+  background: transparent;
+  border: 0;
+  box-shadow: none;
+  padding: 0;
+  min-width: 0;
+  min-height: 0;
+}
+.deck-button:is([data-command^="media_"], [data-command^="volume_"]) .fontawesome-icon {
+  --glyph-size: clamp(min(30cqw, 28cqh), 1.35em, min(50cqw, 40cqh));
+  width: var(--glyph-size) !important;
+  height: var(--glyph-size) !important;
+  filter: drop-shadow(0 2px 3px #08182055);
 }
 
 .fontawesome-icon {
@@ -1218,7 +1275,7 @@ html.device-tablet .copy-btn {
 }
 
 .button-label {
-  font-weight: 500;
+  font-weight: 620;
   word-wrap: break-word;
   overflow-wrap: break-word;
   max-width: 100%;
@@ -1291,27 +1348,6 @@ html.device-tablet .copy-btn {
   border-color: rgba(74, 163, 255, 0.6);
 }
 
-/* Ripple animation */
-.deck-button::after {
-  content: '';
-  position: absolute;
-  top: 50%;
-  left: 50%;
-  width: 0;
-  height: 0;
-  border-radius: 50%;
-  background-color: rgba(255, 255, 255, 0.5);
-  transform: translate(-50%, -50%);
-  transition: width var(--transition-normal), height var(--transition-normal), opacity var(--transition-normal);
-  opacity: 0;
-}
-
-.deck-button:active::after:not(.edit-mode) {
-  width: 100%;
-  height: 100%;
-  opacity: 0.3;
-}
-
 /* Disabled button styles */
 .deck-button.disabled {
   opacity: 0.4;
@@ -1332,32 +1368,34 @@ html.device-tablet .copy-btn {
   pointer-events: none;
 }
 
-/* Ripple effect */
-.ripple-container {
-  position: absolute;
-  inset: 0;
-  border-radius: inherit;
-  overflow: hidden;
-  pointer-events: none;
-  z-index: 5;
+/* Idle loops are independent from press motion. */
+.motion-off .button-icon > * { animation: none !important; }
+@media (prefers-reduced-motion: reduce) {
+  .deck-button .button-icon > * { animation: none !important; }
 }
 
-.ripple-wave {
-  position: absolute;
-  width: 4px;
-  height: 4px;
-  border-radius: 50%;
-  background: rgba(255, 255, 255, 0.55);
-  transform: translate(-50%, -50%) scale(0);
-  animation: ripple-expand 0.55s var(--ease-out, cubic-bezier(0.22, 1, 0.36, 1)) forwards;
-  pointer-events: none;
-}
-
-@keyframes ripple-expand {
-  to {
-    transform: translate(-50%, -50%) scale(80);
-    opacity: 0;
+@container (max-height: 112px) {
+  .deck-button:not(.deck-button-fullart) .button-content {
+    gap: 2px;
+    padding: 4px;
   }
+  .deck-button:not(.deck-button-folder) .button-content .button-icon:has(.fontawesome-icon, .custom-icon) {
+    padding: 2px;
+    min-height: 0;
+    min-width: 0;
+    border-radius: 9px;
+  }
+  .button-icon :is(.fontawesome-icon, .custom-icon) {
+    max-height: 32cqh;
+    max-width: 40cqw;
+  }
+  .button-label { font-size: clamp(13px, 17cqh, 16px) !important; }
+  .button-secondary-label { font-size: clamp(10px, 15cqh, 12px) !important; }
+}
+
+@container (max-height: 84px) {
+  .button-content:has(.button-secondary-label) .fontawesome-icon { max-height: 25cqh; }
+  .deck-button .button-content:has(.button-secondary-label) { gap: 1px; padding: 2px; }
 }
 
 /* Glow pulse on trigger */

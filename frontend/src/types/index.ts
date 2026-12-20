@@ -69,7 +69,10 @@ export type ButtonShape = 'rectangle' | 'rounded' | 'circle' | 'hexagon' | 'diam
 
 export type ButtonEffect = 'none' | 'glass' | 'neumorphism' | 'gradient' | 'glow' | '3d'
 
-export type ButtonAnimation = 'none' | 'pulse' | 'shimmer' | 'bounce' | 'rotate'
+export type ButtonAnimation =
+  | 'none' | 'quiet' | 'ripple' | 'sheen' | 'echo' | 'trace' | 'flare' | 'curtain'
+  | 'pulse' | 'shimmer' | 'bounce' | 'rotate' | 'wiggle' | 'float' | 'scale' | 'slide'
+  | 'fade' | 'spin' | 'tilt' | 'breathe'
 
 export type IconType = 'logo' | 'fontawesome' | 'gif' | 'lottie'
 
@@ -77,7 +80,7 @@ export type IconLoop = 'squash' | 'bob' | 'spin' | 'pulse' | 'swing' | 'flip' | 
 
 export type BehaviourType = 'none' | 'pulse' | 'float' | 'breathe' | 'tilt'
 
-export type EffectType = ButtonEffect | 'fire' | 'plasma' | 'particles' | 'aurora' | 'scanline' | 'rain' | 'glowglass' | 'gem' | 'neonrim' | 'watermark' | 'deckkey' | 'statuskey' | 'fullart' | 'folder' | 'sunset' | 'ocean' | 'candy' | 'terminal' | 'midnight' | 'paper' | 'outline'
+export type EffectType = ButtonEffect | 'orbit' | 'prism' | 'carbon' | 'byaction' | 'fire' | 'plasma' | 'particles' | 'aurora' | 'scanline' | 'rain' | 'glowglass' | 'gem' | 'neonrim' | 'watermark' | 'deckkey' | 'statuskey' | 'fullart' | 'folder' | 'sunset' | 'ocean' | 'candy' | 'terminal' | 'midnight' | 'paper' | 'outline'
 
 export interface ButtonLayers {
   fill?: { type: 'none' | 'solid' | 'gradient' | 'tint' | 'image' | 'video'; value?: string }

@@ -2,7 +2,7 @@
   <div
     class="deck-grid"
     ref="gridRef"
-    :class="{ 'drag-over': isDragOver, 'is-edit-mode': isEditMode, 'wiggle-buttons': isEditMode && settingsStore.editModeWiggle, 'dragging-active': isDraggingActive, 'compact-cells': compactCells }"
+    :class="{ 'pan-columns': panColumns, 'drag-over': isDragOver, 'is-edit-mode': isEditMode, 'wiggle-buttons': isEditMode && settingsStore.editModeWiggle, 'dragging-active': isDraggingActive, 'compact-cells': compactCells }"
     :style="gridStyle"
     @dragover="handleDragOver"
     @drop="handleDrop"
@@ -285,9 +285,22 @@ const effectiveButtonSize = computed(() => {
   return Math.min(props.buttonSize, m.cellPx / 88)
 })
 
+// Only scroll across an authored grid when even a 48px target cannot fit.
+// The dashboard swipe handler already excludes overflowing scroll containers.
+const touchFloor = computed(() => Math.max(48, settingsStore.minimumTouchTargetSize || 0))
+const panColumns = computed(() => {
+  const cols = deckPage.value.grid_config.cols
+  const width = hostSize.value.w
+  return isMobileViewport.value && width > 0 &&
+    width < GRID_PAD * 2 + GRID_GAP * (cols - 1) + cols * touchFloor.value
+})
+
 const gridStyle = computed(() => {
   const { rows, cols } = deckPage.value.grid_config
   const m = cellMetrics.value
+  const columns = panColumns.value
+    ? `repeat(${cols}, minmax(${touchFloor.value}px, 1fr))`
+    : `repeat(${cols}, minmax(0, 1fr))`
 
   if (m?.compact) {
     return {
@@ -306,16 +319,15 @@ const gridStyle = computed(() => {
     }
   }
 
-  // Reflowed deck with more rows than fit: fixed-height rows that scroll
-  // vertically (never sideways).
+  // Reflowed deck with more rows than fit uses fixed-height rows.
   if (reflow.value.scroll === 'y') {
     return {
       display: 'grid',
       gridTemplateRows: `repeat(${rows}, ${reflow.value.cellPx}px)`,
-      gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))`,
+      gridTemplateColumns: columns,
       gap: `${GRID_GAP}px`,
       alignContent: 'start',
-      overflowX: 'hidden',
+      overflowX: panColumns.value ? 'auto' : 'hidden',
       overflowY: 'auto',
       width: '100%',
       height: '100%',
@@ -328,10 +340,13 @@ const gridStyle = computed(() => {
   // Mobile fill: desktop-style stretch tracks so the deck covers the whole
   // pane, at the tighter mobile pad/gap.
   if (m?.fit) {
+    // Preserve authored cells on short phones. Let dense rows scroll before
+    // their labels and press targets become too small to use.
+    const minRow = isMobileViewport.value ? 64 : 0
     return {
       display: 'grid',
-      gridTemplateRows: `repeat(${rows}, minmax(0, 1fr))`,
-      gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))`,
+      gridTemplateRows: `repeat(${rows}, minmax(${minRow}px, 1fr))`,
+      gridTemplateColumns: columns,
       gap: `${GRID_GAP}px`,
       overflow: 'auto',
       width: '100%',
@@ -883,12 +898,16 @@ function handlePlaceholderDragLeave(e: DragEvent, placeholder: { row: number; co
   background-color: transparent;
   user-select: none;
   touch-action: pan-y; /* Allow vertical scrolling but enable custom horizontal gestures */
-  transition: all var(--transition-fast);
+  transition: background-color var(--transition-fast);
   margin: 0 auto;
   max-width: 100vw;
   max-height: 100%;
 }
 
+.deck-grid.pan-columns {
+  touch-action: pan-x pan-y;
+  overscroll-behavior-x: contain;
+}
 .deck-grid.drag-over {
   background-color: var(--color-primary-light);
   border: 2px dashed var(--color-primary);
@@ -1032,9 +1051,8 @@ html.device-tablet .slider-resize-chip {
   cursor: pointer;
   transition: all var(--transition-fast);
   color: transparent;
-  min-height: 60px;
-  min-width: 60px;
-  aspect-ratio: 1 / 1;
+  min-width: min(100%, 60px);
+  min-height: min(100%, 60px);
 }
 
 /* "+" sits inside its own translucent circle, matching the mockup's
