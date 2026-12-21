@@ -570,7 +570,8 @@ def seek(position: float, revision: float) -> Optional[Dict[str, Any]]:
             return None
         if actual is None:
             return None
-        updated = {**track, 'position_s': actual, 'ts': time.time()}
+        # Windows' clock ticks ~15 ms: force a new revision so a stale drag is rejected.
+        updated = {**track, 'position_s': actual, 'ts': max(time.time(), track['ts'] + 0.001)}
         _publish(updated)
         return updated
 
