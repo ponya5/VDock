@@ -55,6 +55,7 @@
     "vue-tsc": "^2.2.12"
   },
   "overrides": {
-    "@modelcontextprotocol/server": "^2.3.1"
+    "@modelcontextprotocol/server": "^2.3.1",
+    "serialize-javascript": "^7.1.5"
   }
 }

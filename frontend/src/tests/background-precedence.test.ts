@@ -54,6 +54,10 @@ describe('scene preset background (DL-030)', () => {
     expect(backgroundStyleFor('ocean-breeze', { preset: 'silk' })).toEqual({})
   })
 
+  test('a scene preset cannot be covered by a global image', () => {
+    expect(backgroundStyleFor('/api/uploads/bg.png', { preset: 'aurora' })).toEqual({})
+  })
+
   test('a scene image still wins over a preset-less global', () => {
     expect(backgroundClassFor('aurora', { image: '/x.png' })).toBe('dashboard-bg-custom')
   })

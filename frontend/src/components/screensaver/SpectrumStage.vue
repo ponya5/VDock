@@ -23,6 +23,7 @@
  * - Honest states: stream never arrived → dim "capture unavailable" hint
  *   after a grace window; silent stream → skins relax to baseline (bands≈0).
  */
+import NowPlayingProgress from '@/components/NowPlayingProgress.vue'
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import { FontAwesomeIcon } from '@fortawesome/vue-fontawesome'
 import socketClient from '@/api/socket'
@@ -288,29 +289,6 @@ const brandIcon = computed(() => nowPlayingIcon(track.value))
 const brandClass = computed(() =>
   track.value?.site ? `is-${track.value.site.toLowerCase()}` : '')
 
-// position_s arrives per track change; while playing we extrapolate locally
-// from the moment the payload landed (server ts is not comparable to ours).
-const posAnchor = ref<{ pos: number; at: number } | null>(null)
-watch(() => track.value?.ts, () => {
-  const p = track.value?.position_s
-  posAnchor.value = typeof p === 'number' ? { pos: p, at: Date.now() } : null
-}, { immediate: true })
-
-const nowTick = ref(Date.now())
-let posTimer: ReturnType<typeof setInterval> | null = null
-onMounted(() => { posTimer = setInterval(() => { nowTick.value = Date.now() }, 1000) })
-onUnmounted(() => { if (posTimer) clearInterval(posTimer) })
-
-const progressPct = computed(() => {
-  const t = track.value
-  const dur = t?.duration_s ?? 0
-  if (!t || !dur || !posAnchor.value) return null
-  const pos = playing.value
-    ? posAnchor.value.pos + (nowTick.value - posAnchor.value.at) / 1000
-    : posAnchor.value.pos
-  return Math.min(100, Math.max(0, (pos / dur) * 100))
-})
-
 function media(action: string): void {
   // Fire-and-forget — the backend's cross_platform handler maps these to OS
   // media keys, which reach whichever app SMTC is reporting.
@@ -398,9 +376,7 @@ function media(action: string): void {
           </span>
           <span class="spectrum-media-title">{{ track?.title || 'Nothing playing' }}</span>
           <span class="spectrum-media-artist">{{ track?.artist || '—' }}</span>
-          <div v-if="progressPct !== null" class="spectrum-media-progress">
-            <span :style="{ width: `${progressPct}%` }"></span>
-          </div>
+          <NowPlayingProgress v-if="track" :track="track" />
         </div>
       </div>
 
@@ -694,25 +670,6 @@ function media(action: string): void {
   max-width: none;
 }
 
-.spectrum-media.has-track .spectrum-media-progress {
-  margin-top: 5px;
-}
-
-.spectrum-media-progress {
-  margin-top: 3px;
-  height: 4px;
-  border-radius: 2px;
-  background: rgba(255, 255, 255, 0.12);
-  overflow: hidden;
-}
-
-.spectrum-media-progress span {
-  display: block;
-  height: 100%;
-  background: rgba(255, 255, 255, 0.75);
-  transition: width 1s linear;
-}
-
 .spectrum-media-btns {
   display: flex;
   align-items: center;
@@ -757,8 +714,7 @@ function media(action: string): void {
 @media (prefers-reduced-motion: reduce) {
   /* Crossfade stays (opacity aids comprehension) but shortens. */
   .spectrum-canvas { transition-duration: 350ms; }
-  .spectrum-media-btn,
-  .spectrum-media-progress span {
+  .spectrum-media-btn {
     transition: none;
   }
 }

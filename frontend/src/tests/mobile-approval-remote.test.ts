@@ -35,6 +35,7 @@ vi.mock('@/services/appDetection', () => ({
   loadProfileMaps: vi.fn(),
   sceneAppIsLive: () => false,
   sceneLogo: () => null,
+  sceneAppProfile: () => null,
 }))
 vi.mock('@/composables/useElectron', () => ({
   useElectron: () => ({
@@ -133,18 +134,41 @@ describe('phone overflow menu', () => {
     await wrapper.find('.mc-more-btn').trigger('click')
     await wrapper.find('[data-testid="mc-menu-mission"]').trigger('click')
     expect(missionControlOpen.value).toBe(true)
-    expect(wrapper.find('.mc-menu').exists()).toBe(false)
+    expect(wrapper.find('.mc-menu').isVisible()).toBe(false)
   })
 
-  it('keeps the phone menu to seven items - Exit only exists in the desktop app (DL-011)', async () => {
+  it('keeps labels for large decks and selects the last scene by ID after a reorder', async () => {
+    const scenes = Array.from({ length: 24 }, (_, i) => ({ name: 'App ' + i, id: 'scene-' + i }))
+    const wrapper = mountChrome({ scenes })
+    await flushPromises()
+    const rail = wrapper.find('.mc-footer [role="radiogroup"]')
+    expect(rail.findAll('.mc-seg-label').map(el => el.text())).toEqual(scenes.map(s => s.name))
+    await rail.trigger('keydown', { key: 'ArrowLeft' })
+    expect(wrapper.emitted('setScene')?.[0]).toEqual(['scene-23'])
+    await wrapper.setProps({ scenes: [...scenes].reverse() })
+    await wrapper.findAll('.mc-seg')[23].trigger('click')
+    expect(wrapper.emitted('setScene')?.[1]).toEqual(['scene-0'])
+  })
+
+  it('offers local tile styles without desktop editing or exit on phones', async () => {
     const wrapper = mountChrome()
     await wrapper.find('.mc-more-btn').trigger('click')
-    expect(wrapper.findAll('.mc-menu-item')).toHaveLength(7)
+    expect(wrapper.find('[data-testid="mc-menu-styles"]').text()).toContain('Tile styles')
     expect(wrapper.text()).not.toContain('Exit VDock')
     expect(wrapper.find('[data-testid="mc-menu-edit"]').exists()).toBe(false)
   })
 
-  it('gives tablets Edit buttons and Settings in the menu (DL-011)', async () => {
+  it('keeps tablet editing and local tile previews separate from desktop Settings', async () => {
+    deviceClass.value = 'tablet'
+    const wrapper = mountChrome({ canConfigure: true })
+    await wrapper.find('.mc-more-btn').trigger('click')
+    expect(wrapper.find('[data-testid="mc-menu-edit"]').exists()).toBe(true)
+    expect(wrapper.find('[data-testid="mc-menu-styles"]').exists()).toBe(true)
+    expect(wrapper.find('[data-testid="mc-menu-settings"]').exists()).toBe(false)
+  })
+
+  it('retains Settings on a dedicated panel', async () => {
+    deviceClass.value = 'panel'
     const wrapper = mountChrome({ canConfigure: true })
     await wrapper.find('.mc-more-btn').trigger('click')
     await wrapper.find('[data-testid="mc-menu-edit"]').trigger('click')

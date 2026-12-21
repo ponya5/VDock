@@ -1,7 +1,7 @@
 import { io, type Socket } from 'socket.io-client'
 import type { ActionResult } from '@/types'
 import { getAuthToken, onAuthTokenChanged, probeAuth } from '@/services/auth'
-import { markConnected, markDisconnected } from '@/services/connection'
+import { connection, markConnected, markDisconnected } from '@/services/connection'
 import { resolveSocketUrl } from '@/utils/socketUrl'
 
 type SocketListener = (...args: any[]) => void
@@ -83,7 +83,8 @@ class SocketClient {
       console.log('Disconnected from VDock server')
       // A deliberate disconnect (token change, manual refresh) is followed by
       // an immediate reconnect; only a dropped link is worth a banner.
-      if (reason !== 'io client disconnect') markDisconnected()
+      if (reason === 'io client disconnect') connection.live = false
+      else markDisconnected()
     })
 
     this.socket.on('toggle_fullscreen', (data) => {

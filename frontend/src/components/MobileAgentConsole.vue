@@ -1,211 +1,233 @@
 <template>
   <section
     class="mobile-agent-console"
-    :class="[`state-${displayState}`, { 'is-linked': !!linkAccent, 'no-actions': !showsActions }]"
+    :class="[`state-${displayState}`, { 'no-actions': !showsActions, 'still': !settingsStore.animationsEnabled }]"
     :style="consoleStyle"
     :aria-label="`${agentName} console`"
   >
-    <!-- DL-166 layout: three blocks. Portrait stacks them; landscape puts the
-         status panel (.mac-side) on the left and every control on the right. -->
-    <div class="mac-side">
-    <AgentStatusBanner
-      variant="card"
-      :state="displayState"
-      :agent-name="agentName"
-      :detail="statusLine"
-      :since-ms="sinceMs"
-      :linked="linked"
-      :link-accent="linkAccent"
-      :others-summary="othersSummary"
-    >
-      <!-- Session targeting (DL-071): a single chip that opens the shared
-           listbox sheet - the old wrap-visible chip strip ate a whole row
-           of the status card once several sessions were live. -->
-      <AgentSessionPicker
-        v-if="showSessionPicker"
-        class="mac-target"
-        :rows="targetRows"
-        :pinned-pid="pinnedPid"
-        :resolved-pid="resolvedPid"
-        :waiting-glow-on="waitingGlowOn"
-        :target-label="targetLabel"
-        :effective-session="effectiveSession"
-        :linked-accent="linkAccent"
-        :linked-badge="linked?.badge"
-        @pick="chooseTarget"
-        @identify="identify"
-        @opened="refreshTargets"
-      />
-      <!-- Only when the picker is absent - otherwise it duplicates the
-           session chip's label (both read the project dir name). -->
-      <span v-else-if="projectName" class="mac-project" :title="stateEntry?.cwd">
-        <FontAwesomeIcon :icon="['fas', 'folder-open']" />
-        {{ projectName }}
-      </span>
-    </AgentStatusBanner>
-    <span v-if="linked && showsActions" class="mac-actions-for" data-testid="actions-for">
-      <FontAwesomeIcon :icon="['fas', 'link']" /> acts on {{ linked.label }}
-    </span>
-    <!-- What the agent is on / what it last said - plain text, tap to expand.
-         A one-glance recap, not a conversation card (no history, no composer). -->
-    <button
-      v-if="recap"
-      type="button"
-      class="mac-recap"
-      :class="{ expanded: recapOpen }"
-      :aria-expanded="recapOpen ? 'true' : 'false'"
-      data-testid="agent-recap"
-      @click="recapOpen = !recapOpen"
-    >
-      <span class="mac-recap-label">
-        <FontAwesomeIcon :icon="['fas', recap.icon]" /> {{ recap.label }}
-      </span>
-      <span class="mac-recap-text">{{ recap.text }}</span>
-    </button>
-    </div>
-
-    <div
-      v-if="showsActions"
-      :key="displayState"
-      class="mac-actions"
-      :class="{ 'emphasizes-primary': emphasizesPrimaryAction }"
-      :style="{
-        '--secondary-action-count': Math.max(visibleActions.length - 1, 1),
-        '--action-count': visibleActions.length,
-        '--action-slots': visibleActions.length + (emphasizesPrimaryAction ? 1 : 0),
-      }"
-    >
-      <button
-        v-for="action in visibleActions"
-        :key="action.id"
-        type="button"
-        class="mac-action"
-        :class="{ primary: action.isPrimary }"
-        :disabled="runningActionId !== null"
-        :title="action.description"
-        @click="runAction(action)"
-      >
-        <FontAwesomeIcon
-          :icon="['fas', runningActionId === action.id ? 'spinner' : action.icon]"
-          :spin="runningActionId === action.id"
-        />
-        <span>{{ action.label }}</span>
+    <div class="mac-side" :class="'state-' + displayState" data-testid="agent-status-banner">
+      <svg class="focus-wave" viewBox="0 0 315 150" preserveAspectRatio="none" aria-hidden="true">
+        <path v-for="(line, i) in strands" :key="i" :d="line.path" :opacity="line.opacity"
+          :stroke-width="i % 5 ? .8 : 1.3" />
+      </svg>
+      <div class="focus-brand">
+        <img v-if="logo" :src="logo" alt="" />
+        <FontAwesomeIcon v-else :icon="['fas','terminal']" />
+        <div class="focus-name">
+          <strong>{{ agentName }}</strong>
+          <AgentSessionPicker
+            v-if="showSessionPicker"
+            class="mac-target"
+            :rows="targetRows"
+            :pinned-pid="pinnedPid"
+            :resolved-pid="resolvedPid"
+            :waiting-glow-on="waitingGlowOn"
+            :target-label="targetLabel"
+            :effective-session="effectiveSession"
+            :linked-accent="linkAccent"
+            :linked-badge="linked?.badge"
+            @pick="chooseTarget"
+            @identify="identify"
+            @opened="refreshTargets"
+          />
+          <!-- Only when the picker is absent - otherwise it duplicates the
+               session chip's label (both read the project dir name). -->
+          <span v-else-if="projectName" class="mac-project" :title="stateEntry?.cwd">
+            <FontAwesomeIcon :icon="['fas', 'folder-open']" />
+            {{ projectName }}
+          </span>
+        </div>
+      </div>
+      <div class="focus-status">
+        <span class="asb-word" role="status">{{ stateWord }}</span>
+        <span v-if="elapsed" class="focus-time">
+          <FontAwesomeIcon :icon="['fas','clock']" /> {{ elapsed }}
+        </span>
+      </div>
+      <h2 class="mac-state-label">{{ statusLine || fallbackTitle }}</h2>
+      <div v-if="displayState === 'permission' && profile?.status_source === 'claude'" class="focus-permission">
+        Check the selected option on your computer before approving.
+      </div>
+      <div v-else-if="displayState === 'permission' && !profile?.state_actions?.permission?.length" class="focus-permission">
+        Respond on your computer. The controls below are editor shortcuts.
+      </div>
+      <button v-if="recap" type="button" class="mac-recap"
+        :class="{ expanded: recapOpen }" :aria-expanded="recapOpen"
+        data-testid="agent-recap" @click="recapOpen = !recapOpen">
+        <span class="mac-recap-label">{{ recap.label }}</span>
+        <span class="mac-recap-text">{{ recap.text }}</span>
       </button>
+      <div v-if="linked || othersSummary" class="focus-meta">
+        <span v-if="linked && showsActions" class="mac-actions-for" data-testid="actions-for">
+          <FontAwesomeIcon :icon="['fas', 'link']" /> acts on {{ linked.label }}
+        </span>
+        <span v-if="othersSummary" data-testid="others-summary">{{ othersSummary }}</span>
+      </div>
     </div>
 
-    <div class="mac-main">
-    <!-- DL-166: Groups / All switch, only when the scene splits into 2+ categories. -->
-    <div v-if="showViewToggle || showsGroups" class="mac-nav">
-    <div v-if="showViewToggle" class="mac-shortcuts-head">
-      <AgentViewToggle :model-value="agentView.mode.value" always-labels @update:model-value="agentView.setMode" />
-    </div>
-    <AgentCategoryRail
-      v-if="showsGroups"
-      :groups="railGroups"
-      :selected="selectedId"
-      :badge="sessionBadge"
-      orientation="horizontal"
-      @select="agentView.setCategory"
-    />
-    </div>
-
-    <div
-      v-if="visibleShortcuts.length > 0"
-      id="agent-cat-panel"
-      ref="tilesEl"
-      class="mac-shortcuts"
-      :style="fitStyle"
-      :class="{
-        'in-groups': showsGroups,
-        compact: (fit?.rowH ?? 99) < 64,
-        narrow: (fit?.tileW ?? 999) < 150,
-        'more-below': moreBelow,
-      }"
-      @scroll.passive="updateMoreBelow"
-      :role="showsGroups ? 'tabpanel' : undefined"
-      :aria-labelledby="showsGroups && selectedId ? `agent-cat-tab-${selectedId}` : undefined"
-      aria-label="Shortcuts"
-    >
-      <button
-        v-for="shortcut in visibleShortcuts"
-        :key="shortcut.button.id"
-        type="button"
-        :class="[isQuiet(shortcut) ? 'mac-link' : 'mac-shortcut', { highlighted: shortcut.isHighlighted }]"
-        :disabled="runningShortcutId !== null"
-        :title="shortcut.button.tooltip || shortcut.label"
-        @click="runShortcut(shortcut)"
-      >
-        <FontAwesomeIcon
-          :icon="runningShortcutId === shortcut.button.id ? ['fas', 'spinner'] : shortcut.icon"
-          :spin="runningShortcutId === shortcut.button.id"
-          :class="isQuiet(shortcut) ? undefined : 'mac-shortcut-icon'"
-        />
-        <span :class="isQuiet(shortcut) ? undefined : 'mac-shortcut-label'">{{ shortcut.label }}</span>
+    <div class="focus-controls">
+      <button v-if="!showShortcuts" class="focus-activity" type="button" @click="historyDialog?.showModal()">
+        <span class="focus-heading">
+          <strong>Recent activity</strong>
+          <span>View all <FontAwesomeIcon :icon="['fas','chevron-right']" /></span>
+        </span>
+        <span v-for="event in activity.slice(0, 2)" :key="event.id" class="focus-entry">
+          <FontAwesomeIcon :icon="['fas', event.icon]" />
+          <strong>{{ event.text }}</strong>
+          <time>{{ event.time }}</time>
+        </span>
+        <span v-if="!activity.length" class="focus-empty">Waiting for an agent update</span>
       </button>
-    </div>
+      <dialog ref="historyDialog" aria-label="Recent activity" @click.self="historyDialog?.close()">
+        <div class="focus-heading">
+          <strong>{{ agentName }} · Activity</strong>
+          <button type="button" aria-label="Close" @click="historyDialog?.close()">
+            <FontAwesomeIcon :icon="['fas','xmark']" />
+          </button>
+        </div>
+        <p v-if="!activity.length">No updates received for this session yet.</p>
+        <div v-for="event in activity" :key="event.id" class="focus-entry">
+          <FontAwesomeIcon :icon="['fas', event.icon]" />
+          <span>{{ event.text }}</span>
+          <time>{{ event.time }}</time>
+        </div>
+      </dialog>
+      <div v-show="showShortcuts" class="mac-main">
+        <button v-if="showsActions" type="button" class="focus-back" @click="moreOpen = false">
+          <FontAwesomeIcon :icon="['fas','chevron-left']" /> Back to activity
+        </button>
+        <!-- DL-166: Groups / All switch, only when the scene splits into 2+ categories. -->
+        <div v-if="showViewToggle || showsGroups" class="mac-nav">
+          <div v-if="showViewToggle" class="mac-shortcuts-head">
+            <AgentViewToggle :model-value="agentView.mode.value" always-labels @update:model-value="agentView.setMode" />
+          </div>
+          <AgentCategoryRail
+            v-if="showsGroups"
+            :groups="railGroups"
+            :selected="selectedId"
+            :badge="sessionBadge"
+            orientation="horizontal"
+            @select="agentView.setCategory"
+          />
+        </div>
 
-    <!-- Web links (url-type buttons like claude.ai): they open a browser,
-         they do not drive the session — kept aside from the action tiles
-         and styled as quiet outline pills so they can't be mistaken for
-         one. Rendered last so actions never reflow around them. -->
-    <div v-if="visibleLinks.length > 0" class="mac-links" aria-label="Web links">
-      <button
-        v-for="link in visibleLinks"
-        :key="link.button.id"
-        type="button"
-        class="mac-link"
-        :disabled="runningShortcutId !== null"
-        :title="link.button.tooltip || link.label"
-        @click="runShortcut(link)"
-      >
-        <FontAwesomeIcon
-          :icon="runningShortcutId === link.button.id ? ['fas', 'spinner'] : link.icon"
-          :spin="runningShortcutId === link.button.id"
-        />
-        <span>{{ link.label }}</span>
-      </button>
-    </div>
+        <div
+          v-if="visibleShortcuts.length > 0"
+          id="agent-cat-panel"
+          ref="tilesEl"
+          class="mac-shortcuts"
+          :style="fitStyle"
+          :class="{
+            'in-groups': showsGroups,
+            compact: (fit?.rowH ?? 99) < 64,
+            narrow: (fit?.tileW ?? 999) < 150,
+            'more-below': moreBelow,
+          }"
+          @scroll.passive="updateMoreBelow"
+          :role="showsGroups ? 'tabpanel' : undefined"
+          :aria-labelledby="showsGroups && selectedId ? `agent-cat-tab-${selectedId}` : undefined"
+          aria-label="Shortcuts"
+        >
+          <button
+            v-for="shortcut in visibleShortcuts"
+            :key="shortcut.button.id"
+            type="button"
+            :class="[isQuiet(shortcut) ? 'mac-link' : 'mac-shortcut', { highlighted: shortcut.isHighlighted },
+              shortcutFinish(shortcut) && 'deck-button-' + shortcutFinish(shortcut)]"
+            :disabled="busy"
+            :title="shortcut.button.tooltip || shortcut.label"
+            @pointerdown="previewPress(shortcut)"
+            @click="runShortcut(shortcut)"
+          >
+            <KeyHighlight v-if="shortcut.button.layers?.highlight" :highlight="shortcut.button.layers.highlight"
+              :animated="settingsStore.animationsEnabled" />
+            <span v-if="pressed?.id === shortcut.button.id && settingsStore.animationsEnabled"
+              :key="pressed.seq" class="key-feedback" :data-motion="pressed.motion" aria-hidden="true"
+              @animationend="pressed = null" />
+            <FontAwesomeIcon
+              :icon="runningShortcutId === shortcut.button.id ? ['fas', 'spinner'] : shortcut.icon"
+              :spin="runningShortcutId === shortcut.button.id"
+              :class="[!isQuiet(shortcut) && 'mac-shortcut-icon',
+                settingsStore.animationsEnabled && runningShortcutId !== shortcut.button.id &&
+                shortcut.button.layers?.icon?.loop && 'loop-' + shortcut.button.layers.icon.loop]"
+            />
+            <span :class="isQuiet(shortcut) ? undefined : 'mac-shortcut-label'">{{ shortcut.label }}</span>
+          </button>
+        </div>
+
+        <!-- Web links (url-type buttons like claude.ai): they open a browser,
+             they do not drive the session — kept aside from the action tiles
+             and styled as quiet outline pills so they can't be mistaken for
+             one. Rendered last so actions never reflow around them. -->
+        <div v-if="visibleLinks.length > 0" class="mac-links" aria-label="Web links">
+          <button
+            v-for="link in visibleLinks"
+            :key="link.button.id"
+            type="button"
+            class="mac-link"
+            :disabled="busy"
+            :title="link.button.tooltip || link.label"
+            @click="runShortcut(link)"
+          >
+            <FontAwesomeIcon
+              :icon="runningShortcutId === link.button.id ? ['fas', 'spinner'] : link.icon"
+              :spin="runningShortcutId === link.button.id"
+            />
+            <span>{{ link.label }}</span>
+          </button>
+        </div>
+      </div>
+      <div v-if="showsActions" class="mac-actions" :key="displayState">
+        <div v-if="!showShortcuts && (tools.length || shortcuts.length)" class="focus-tools">
+          <button v-for="action in tools" :key="action.id" type="button" class="mac-action"
+            :disabled="busy" :title="action.description" @click="runAction(action)">
+            <FontAwesomeIcon :icon="['fas', actionGlyph(action)]" :spin="runningActionId === action.id" />
+            <span>{{ action.label }}</span>
+          </button>
+          <button v-if="shortcuts.length" class="mac-action" type="button" @click="moreOpen = true"
+            :aria-label="'More · ' + shortcuts.length + ' shortcuts'">
+            <FontAwesomeIcon :icon="['fas', 'ellipsis']" />
+            <span>{{ tools.length ? 'More' : 'Shortcuts' }}</span>
+          </button>
+        </div>
+        <div class="focus-primary">
+          <button v-for="action in mainActions" :key="action.id" type="button" class="mac-action"
+            :class="{ primary: action === primaryAction, danger: isStop(action) }"
+            :disabled="busy" :title="action.description" @click="runAction(action)">
+            <FontAwesomeIcon :icon="['fas', actionGlyph(action)]" :spin="runningActionId === action.id" />
+            <span>{{ action.id === 'cc_queue' ? 'Queue draft' : action.label }}</span>
+          </button>
+        </div>
+      </div>
     </div>
   </section>
 </template>
 
 <script setup lang="ts">
-import { computed, nextTick, onBeforeUnmount, onMounted, ref, toRef, watch, watchEffect } from 'vue'
+import { computed, inject, nextTick, onBeforeUnmount, onMounted, ref, toRef, watch, watchEffect } from 'vue'
+import { mobileTileMotion, mobileTileLook, tileFinish } from '@/utils/tileLook'
+import KeyHighlight from './KeyHighlight.vue'
+import { motionForFinish, pressMotion } from '@/utils/keyMotion'
 import { FontAwesomeIcon } from '@fortawesome/vue-fontawesome'
 import type { Button, Scene } from '@/types'
 import { useDashboardStore } from '@/stores/dashboard'
 import { useNotificationsStore } from '@/stores/notifications'
 import { useSettingsStore } from '@/stores/settings'
 import type { AgentStateName } from '@/api/appProfiles'
-import { trackAgentSurfaceVisibility, useAgentSession } from '@/composables/useAgentSession'
+import { type AgentSessionAction, trackAgentSurfaceVisibility, useAgentSession } from '@/composables/useAgentSession'
 import { profileSessionMarker, useAgentTargets } from '@/composables/useAgentTargets'
 import { isAgentWaitingDismissed } from '@/services/agentWaiting'
 import { normalizeFaIcon } from '@/utils/normalizeFaIcon'
 import { vibrate } from '@/utils/haptics'
 import AgentSessionPicker from '@/components/AgentSessionPicker.vue'
-import AgentStatusBanner from '@/components/AgentStatusBanner.vue'
+import { agentBrandFor } from '@/services/agentBrand'
 import AgentViewToggle from '@/components/AgentViewToggle.vue'
 import AgentCategoryRail from '@/components/AgentCategoryRail.vue'
 import { selectedCategoryId, useAgentSceneView } from '@/composables/useAgentSceneView'
-import { useAgentStateSince } from '@/composables/useAgentStateSince'
+import { formatElapsed, useAgentClock, useAgentStateSince } from '@/composables/useAgentStateSince'
 import { AGENT_CATEGORIES, PAGE_NAVIGATION_ACTIONS, resolveButtonCategory, type CategoryGroup } from '@/utils/agentCategories'
 import { summarizeOtherSessions, toAgentState } from '@/utils/agentSessionSummary'
 import { fitTiles, MAX_TILE_W, type TileFit } from '@/utils/consoleTileFit'
-
-/**
- * Mobile agent console (DL-065): a portrait phone surface for driving a
- * coding agent running on the PC — its live state, the actions that fit the
- * moment, the target-session chips (DL-071), and the scene's shortcuts.
- *
- * There is deliberately no free-text composer and no conversation card: a
- * phone's on-screen keyboard eats most of the screen for a control surface
- * that's meant to be a quick tap away (DL-069 follow-up), and nobody reads
- * a transcript on the deck — the hook's detail line ("needs permission to
- * use Bash") shows in the status card, and a clamped recap (the prompt being
- * worked on, or the last reply, DL-166 layout) sits under it. Free-text prompting stays a
- * desktop-only affordance, driven from the scene's own buttons via
- * `runShortcut` below.
- */
 
 interface ConsoleShortcut {
   button: Button
@@ -214,6 +236,14 @@ interface ConsoleShortcut {
   isHighlighted: boolean
   isLink: boolean
 }
+
+const strands = Array.from({ length: 30 }, (_, i) => {
+  const k = i / 29
+  return {
+    path: `M0 ${118-k*44} C60 ${10+122*k},135 ${184-100*k},204 ${86-k*38} S294 ${26+110*k},345 ${37+58*k}`,
+    opacity: .1 + .54 * k,
+  }
+})
 
 const props = defineProps<{ scene: Scene | null }>()
 
@@ -233,7 +263,7 @@ const {
   profile,
   stateEntry,
   currentState,
-  stateLabel,
+  flashActionId,
   isAgentDetected,
   isAgentPossiblyRunning,
   visibleActions,
@@ -260,7 +290,13 @@ const {
 
 // DL-165: which session the actions are linked to (shown in its colour) and what the others are doing.
 const linked = computed(() => targetRows.value.find(r => r.pid === effectiveSession.value?.pid) ?? null)
-watchEffect(() => { stateOverride.value = linked.value ? toAgentState(linked.value.state) : null })
+watchEffect(() => {
+  // An unreported pinned terminal must not inherit a different session's permission state.
+  const row = linked.value
+  stateOverride.value = row
+    ? toAgentState(row.state) ?? (targetRows.value.length > 1 ? 'unknown' : null)
+    : null
+})
 const linkAccent = computed(() => linked.value?.accent ?? null)
 const othersSummary = computed(() => summarizeOtherSessions(targetRows.value, linked.value?.pid))
 
@@ -286,62 +322,113 @@ async function chooseTarget(pid: number | null): Promise<void> {
   await setTarget(pid === pinnedPid.value ? null : pid)
 }
 
-const agentName = computed(() => profile.value?.label ?? props.scene?.name ?? 'Agent')
-const projectName = computed(() => stateEntry.value?.project ?? '')
-
-/** Status line: the hook's detail message when it has one ("needs permission
-    to use Bash", the current task), else the generic state label. */
-// "No open session" whenever nothing about the agent is observable — no
-// detected process AND no hook state entry. Deliberately stronger than
-// isAgentPossiblyRunning: with app scanning off the label is a guess
-// anyway, and "Status unavailable" read as broken rather than "nothing
-// to drive" (mobile-only wording; the desktop bar keeps its own).
-// A live session in the target list is observable too (DL-007): without the
-// agent hook and with app scanning off, the card said "No open session"
-// right next to its own chip naming that session.
-const hasLiveSession = computed(() => targetRows.value.length > 0)
-const statusLine = computed(() => {
-  if (!stateEntry.value && hasLiveSession.value) return 'Session running'
-  if (profile.value && !stateEntry.value && !isAgentDetected.value) return 'No open session'
-  // Blank falls through to the banner's own copy for the state.
-  return stateEntry.value?.message || ''
+const agentName = computed(() => props.scene?.name || profile.value?.label || 'Agent')
+// A source snapshot can represent another terminal. Prefer the selected
+// row and suppress aggregate text whenever its ownership is ambiguous.
+const entry = computed(() => {
+  const value = stateEntry.value
+  const row = linked.value
+  if (row && (targetRows.value.length > 1 || (value?.session_count ?? 0) > 1 ||
+    (row.cwd && value?.cwd && row.cwd !== value.cwd) || toAgentState(row.state) !== value?.state)) return
+  return value
 })
+const logo = computed(() => profile.value?.status_source === 'claude'
+  ? '/logos/claude-color.png' : agentBrandFor(profile.value?.status_source).logo)
+const projectName = computed(() => entry.value?.project ?? '')
+const hasLiveSession = computed(() => targetRows.value.length > 0)
+const displayState = computed(() => (isAgentPossiblyRunning.value || hasLiveSession.value ? currentState.value : 'offline'))
+const showsActions = computed(() => displayState.value !== 'offline' && visibleActions.value.length > 0)
+const consoleStyle = computed(() => ({ '--link-accent': linkAccent.value || undefined }))
+const statusLine = computed(() => {
+  if (linked.value?.detail) return linked.value.detail
+  if (entry.value?.message) return entry.value.message
+  if (hasLiveSession.value && !entry.value && !linked.value?.state) return 'Session running'
+  if (!hasLiveSession.value && profile.value && !entry.value && !isAgentDetected.value) return 'No open session'
+  return ''
+})
+const stateWord = computed(() => ({
+  working: 'Working', ready: 'Ready', permission: 'Needs approval',
+  offline: 'Offline', unknown: isAgentDetected.value || hasLiveSession.value ? 'Running' : 'Status unavailable',
+})[displayState.value])
+const fallbackTitle = computed(() => ({
+  working: 'Task in progress', ready: 'Ready for a prompt', permission: 'Review the request on your computer',
+  offline: 'Open a session to start', unknown: 'Waiting for live status',
+})[displayState.value])
 
-const displayState = computed(() => (isAgentPossiblyRunning.value ? currentState.value : 'offline'))
-const showsActions = computed(() => isAgentPossiblyRunning.value && visibleActions.value.length > 0)
-// The scene's brand colour tints the status card (DL-166 layout); the linked session's colour marks the link.
-const consoleStyle = computed(() => ({
-  '--mac-brand': props.scene?.color || undefined,
-  '--link-accent': linkAccent.value || undefined,
-}))
-
-/** DL-166 layout: what the agent is on (working) or last said (otherwise). A permission
-    prompt shows nothing here - the card's detail line carries the ask. */
-const recap = computed<{ label: string; icon: string; text: string } | null>(() => {
-  const entry = stateEntry.value
+const recap = computed(() => {
   const state = displayState.value
-  if (!entry || state === 'permission' || state === 'offline') return null
-  const clip = (text: string | undefined) => (text ?? '').trim().slice(0, 2000)
-  if (state === 'working' && clip(entry.prompt)) return { label: 'Working on', icon: 'bolt', text: clip(entry.prompt) }
-  if (clip(entry.reply)) return { label: 'Last reply', icon: 'quote-left', text: clip(entry.reply) }
+  if (!entry.value || state === 'permission' || state === 'offline') return null
+  const prompt = entry.value.prompt?.trim()
+  const reply = entry.value.reply?.trim()
+  if (state === 'working' && prompt) return { label: 'Working on', text: prompt.slice(0, 2000) }
+  if (reply) return { label: 'Last reply', text: reply.slice(0, 2000) }
   return null
 })
 const recapOpen = ref(false)
-watch(displayState, () => { recapOpen.value = false })
-const sinceMs = useAgentStateSince(
-  computed(() => `${profile.value?.status_source ?? 'agent'}:${linked.value?.pid ?? 'all'}`),
-  displayState,
-)
+const moreOpen = ref(false)
+const sessionKey = computed(() => JSON.stringify([
+  profile.value?.status_source, linked.value?.pid, linked.value?.started, linked.value?.cwd ?? entry.value?.cwd,
+]))
+watch([displayState, sessionKey], () => {
+  recapOpen.value = false
+  moreOpen.value = false
+})
+const sinceMs = useAgentStateSince(sessionKey, displayState)
+const timed = computed(() => displayState.value === 'working' || displayState.value === 'permission')
+const now = useAgentClock(timed)
+const elapsed = computed(() => timed.value && sinceMs.value ? formatElapsed(Math.max(0, now.value - sinceMs.value)) : '')
 
-/**
- * Interrupt (working) and Approve (permission) are the one thing to press;
- * while the agent is ready, the actions/shortcuts below are the primary
- * control instead of a composer (see the top-of-file note on why there
- * isn't one).
- */
-const emphasizesPrimaryAction = computed(() =>
-  currentState.value === 'working' || currentState.value === 'permission'
-)
+// Keep only observations for the displayed session. Polling the same
+// snapshot again must not fill the feed with duplicates.
+const historyDialog = ref<HTMLDialogElement>()
+interface ActivityRow { id: number; text: string; time: string; icon: string }
+const activity = ref<ActivityRow[]>([])
+let seq = 0
+let lastPrompt: string | undefined
+watch(sessionKey, () => {
+  activity.value = []
+  lastPrompt = undefined
+  if (historyDialog.value?.open) historyDialog.value.close()
+})
+watch([displayState, statusLine, recap, sessionKey], () => {
+  if (!entry.value && !linked.value) return
+  const text = statusLine.value || recap.value?.text || stateWord.value
+  // A hook can include the initiating prompt without its own timestamp.
+  // Keep it separate from the timestamped state and never infer a time.
+  const prompt = entry.value?.prompt?.trim()
+  if (prompt && prompt !== text && prompt !== lastPrompt) {
+    activity.value.unshift({ id: ++seq, text: 'Prompt · ' + prompt.slice(0, 2000), time: '', icon: 'terminal' })
+  }
+  lastPrompt = prompt
+  const icon = ({ permission: 'shield-halved', working: 'play', ready: 'circle-check', offline: 'power-off', unknown: 'terminal' })[displayState.value]
+  if (activity.value[0]?.text === text && activity.value[0]?.icon === icon) return
+  const time = new Date(entry.value?.ts ? entry.value.ts * 1000 : Date.now())
+    .toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: false })
+  activity.value = [{ id: ++seq, text, time, icon }, ...activity.value.slice(0, 19)]
+}, { immediate: true })
+
+const busy = computed(() => runningActionId.value !== null || runningShortcutId.value !== null)
+function isStop(action: AgentSessionAction) {
+  return /_(interrupt|stop|cancel|deny|reject)$/.test(action.id)
+}
+function actionGlyph(action: AgentSessionAction) {
+  if (runningActionId.value === action.id) return 'spinner'
+  return flashActionId?.value === action.id ? 'check' : action.icon
+}
+// Keep existing commands and their exact payloads. Queue submits the host's
+// existing draft. Never turn an editor's Accept Diff into an approval.
+const primaryAction = computed(() => {
+  if (displayState.value === 'permission' && !profile.value?.state_actions?.permission?.length) return
+  return visibleActions.value.find(a => a.id === 'cc_queue')
+    ?? visibleActions.value.find(a => a.isPrimary && !isStop(a))
+})
+const mainActions = computed(() => {
+  const actions = visibleActions.value
+  const primary = primaryAction.value
+  const secondary = actions.find(a => a !== primary && isStop(a)) ?? actions.find(a => a !== primary)
+  return [secondary, primary].filter((a): a is AgentSessionAction => !!a)
+})
+const tools = computed(() => visibleActions.value.filter(a => !mainActions.value.includes(a)))
 
 function shortcutLabel(button: Button): string {
   return button.layers?.label?.text || button.label || button.tooltip || ''
@@ -366,6 +453,8 @@ const shortcuts = computed<ConsoleShortcut[]>(() => {
       isLink: WEB_LINK_ACTIONS.has(button.action?.type ?? ''),
     }))
 })
+
+const showShortcuts = computed(() => moreOpen.value || (!showsActions.value && shortcuts.value.length > 0))
 
 /** Session-driving scene buttons — the tile grid. */
 const shortcutTiles = computed(() => shortcuts.value.filter(s => !s.isLink))
@@ -397,11 +486,25 @@ const visibleLinks = computed(() => (showsGroups.value ? [] : linkShortcuts.valu
 function isQuiet(shortcut: ConsoleShortcut): boolean {
   return shortcut.isLink || (showsGroups.value && selectedId.value === 'links')
 }
+const look = inject(mobileTileLook, null)
+const localMotion = inject(mobileTileMotion, null)
+const pressed = ref<{ id: string; seq: number; motion: string } | null>(null)
+function shortcutFinish(shortcut: ConsoleShortcut) {
+  if (!look || isQuiet(shortcut)) return
+  return tileFinish(look.value, shortcut.button.action)
+}
+function previewPress(shortcut: ConsoleShortcut) {
+  const finish = shortcutFinish(shortcut)
+  const motion = localMotion?.value ?? pressMotion(shortcut.button)
+  if (!isQuiet(shortcut) && (finish || motion !== 'none') && settingsStore.animationsEnabled && motion !== 'quiet') {
+    pressed.value = { id: shortcut.button.id, seq: (pressed.value?.seq ?? 0) + 1, motion: motionForFinish(motion, finish) }
+  }
+}
 const sessionBadge = computed<'working' | 'permission' | null>(() =>
   displayState.value === 'working' || displayState.value === 'permission' ? displayState.value : null)
 
 async function runShortcut(shortcut: ConsoleShortcut): Promise<void> {
-  if (runningShortcutId.value) return
+  if (busy.value) return
   vibrate(10)
   runningShortcutId.value = shortcut.button.id
   try {
@@ -462,230 +565,154 @@ trackAgentSurfaceVisibility(
 
 <style scoped>
 .mobile-agent-console {
-  --agent-accent: #94a3b8;
-  flex: 1;
-  min-height: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-  overflow-y: auto;
-  overscroll-behavior: contain;
-  padding: 10px 12px calc(10px + env(safe-area-inset-bottom, 0px));
-  color: #e5e7eb;
+  --agent-accent: #91bcff;
+  --muted: #b4c4db;
+  --surface: #151f32f2;
+  --edge: #849fc540;
+  --gap: clamp(8px, 1.4vmin, 14px);
+  flex: 1; min-height: 0; min-width: 0;
+  display: grid; grid-template-rows: minmax(178px, 1.03fr) minmax(211px, 1fr);
+  grid-template-columns: minmax(0, 1fr); gap: var(--gap);
+  padding: var(--gap) 12px max(var(--gap), var(--console-bottom, 0px));
+  background: #0c14266b; color: #f4f7ff;
+  overflow-y: auto; overscroll-behavior: contain;
 }
-
-/* Two regions: status + state actions (.mac-side) and the shortcuts (.mac-main).
-   Portrait stacks them; a landscape phone puts them side by side so the tiles
-   get the full height and nothing needs scrolling. */
+.mobile-agent-console.state-working, .mobile-agent-console.state-ready { --agent-accent: #71eacd; }
+.mobile-agent-console.state-permission { --agent-accent: #ffc474; }
+.mobile-agent-console.state-offline { --agent-accent: #b6c7e3; }
+.mobile-agent-console, .mac-side, .mac-shortcuts, .mac-main, .focus-controls, .mac-recap-text {
+  touch-action: pan-y pinch-zoom;
+}
+.mac-side, .focus-activity, dialog {
+  position: relative; border: 1px solid var(--edge); border-radius: 20px;
+  background: var(--surface); color: inherit; text-align: left;
+}
 .mac-side {
-  flex: none;
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  min-width: 0;
+  overflow-y: auto; padding: clamp(14px, 4vmin, 24px);
+  background: radial-gradient(ellipse at 95% 0%, color-mix(in srgb, var(--agent-accent) 13%, transparent), transparent 80%), var(--surface);
+  border-color: color-mix(in srgb, var(--agent-accent) 36%, var(--edge));
+  display: flex; flex-direction: column; gap: clamp(10px, 2vh, 20px);
+  transition: border-color .35s ease;
 }
-.mac-main {
-  flex: 1;
-  min-height: 0;
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
+.mac-side > * { flex-shrink: 0; }
+.focus-wave {
+  position: absolute; top: 0; right: 0; width: 53%; max-height: 100px;
+  stroke: var(--agent-accent); fill: none; opacity: .9;
+  mask-image: linear-gradient(90deg, transparent, black 75%); pointer-events: none;
 }
-
-.mobile-agent-console.state-ready { --agent-accent: #22c55e; }
-.mobile-agent-console.state-working { --agent-accent: #38bdf8; }
-.mobile-agent-console.state-permission { --agent-accent: #f59e0b; }
-.mobile-agent-console.state-unknown { --agent-accent: #94a3b8; }
-.mobile-agent-console.state-offline { --agent-accent: #64748b; }
-
-/* --- Status card: see AgentStatusBanner (DL-166) -------------------------------- */
-/* DL-166 layout: the scene's brand colour washes in from the top-right corner; a permission
-   prompt keeps its solid amber (it must read as urgent, not as branding). */
-.mac-side > .agent-status-banner:not(.state-permission) {
-  background:
-    radial-gradient(130% 150% at 100% 0%, color-mix(in srgb, var(--mac-brand, transparent) 26%, transparent) 0%, transparent 62%),
-    var(--asb-fill);
+.focus-brand, .focus-status, .focus-meta, .focus-heading, .focus-entry, .focus-time {
+  display: flex; align-items: center; gap: 8px; position: relative; min-width: 0;
 }
-/* READY = waiting for you: a slow breathing ring, so an idle agent is noticed without a glare. */
-.mobile-agent-console.state-ready .mac-side > .agent-status-banner {
-  animation: mac-breathe 3.2s ease-in-out infinite;
+.focus-brand { gap: 10px; }
+.focus-brand > img { width: 32px; height: 32px; object-fit: contain; }
+.focus-brand > svg { font-size: 1.375rem; }
+.focus-name { min-width: 0; max-width: 88%; }
+.focus-name strong { display: block; font-size: clamp(17px, 4vmin, 22px); }
+.mac-project, .focus-name strong, .focus-entry strong {
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
 }
-@keyframes mac-breathe {
-  0%, 100% { box-shadow: 0 0 0 0 rgba(34, 197, 94, 0); }
-  50% { box-shadow: 0 0 0 3px rgba(34, 197, 94, 0.22), 0 0 22px rgba(34, 197, 94, 0.16); }
+.mac-project { display: block; color: var(--muted); font-size: 0.8125rem; margin-top: 2px; }
+.mac-target :deep(.agent-target-chip) { max-width: 100%; min-height: 44px; }
+.focus-status, .focus-heading { justify-content: space-between; }
+.asb-word { color: var(--agent-accent); font-weight: 700; font-size: 0.875rem; }
+.asb-word::before {
+  content: ''; display: inline-block; background: currentColor;
+  width: 8px; height: 8px; border-radius: 50%; margin-right: 8px; box-shadow: 0 0 12px currentColor;
 }
-
-/* --- Recap: the prompt being worked on / the last reply (DL-166 layout) -------- */
-.mac-recap {
-  flex: none;
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  width: 100%;
-  min-width: 0;
-  min-height: 44px;
-  padding: 8px 12px;
-  border-radius: 14px;
-  border: 1px solid rgba(255, 255, 255, 0.1);
-  background: rgba(15, 20, 28, 0.62);
-  color: rgba(226, 232, 240, 0.9);
-  font: inherit;
-  text-align: left;
-  cursor: pointer;
-  touch-action: manipulation;
+.focus-time, .focus-meta, time, .focus-empty, .focus-heading span {
+  font-size: 0.8125rem; color: var(--muted); font-variant-numeric: tabular-nums;
 }
-.mac-recap-label {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  font-size: 0.68rem;
-  font-weight: 700;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-  color: color-mix(in srgb, var(--agent-accent) 70%, #ffffff);
+.mac-state-label {
+  font-size: clamp(21px, 5.9vmin, 32px); font-weight: 720; letter-spacing: -.035em;
+  line-height: 1.18; margin: 0; overflow-wrap: anywhere; white-space: pre-wrap;
 }
+.focus-permission { color: var(--muted); font-size: .9375rem; line-height: 1.4; }
+.mac-recap { background: none; border: 0; padding: 0; text-align: left; color: var(--muted); min-height: 44px; }
+.mac-recap-label { display: block; font-size: 0.75rem; font-weight: 650; margin-bottom: 4px; }
 .mac-recap-text {
-  min-height: 0;
-  font-size: clamp(0.8rem, 0.76rem + 0.25vw, 0.92rem);
-  line-height: 1.35;
-  overflow-wrap: anywhere;
-  display: -webkit-box;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
-  line-clamp: 2;
-  overflow: hidden;
+  display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical;
+  font-size: 0.9375rem; line-height: 1.45; overflow: hidden; overflow-wrap: anywhere;
 }
-.mac-recap.expanded .mac-recap-text {
-  display: block;
-  -webkit-line-clamp: unset;
-  line-clamp: none;
-  max-height: 40vh;
-  overflow-y: auto;
-  overscroll-behavior: contain;
-  white-space: pre-line;
+.mac-recap.expanded .mac-recap-text { display: block; white-space: pre-wrap; }
+.focus-meta { flex-wrap: wrap; margin-top: auto; overflow-wrap: anywhere; }
+.mac-actions-for { border-left: 3px solid var(--link-accent); padding-left: 6px; }
+.focus-controls, .mac-main, .mac-actions {
+  display: flex; flex-direction: column; min-height: 0; min-width: 0; gap: var(--gap);
 }
-
-.mac-project {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  /* Fixed, not %: inside the card's content-sized slot a % width collapsed to the icon. */
-  max-width: 220px;
-  padding: 4px 10px;
-  border-radius: 999px;
-  background: rgba(255, 255, 255, 0.08);
-  font-size: clamp(0.72rem, 0.68rem + 0.3vw, 0.85rem);
-  color: rgba(255, 255, 255, 0.7);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+.focus-controls, .mac-main { overflow-y: auto; }
+.mac-main { flex: 1 0 140px; }
+.focus-activity {
+  flex: 1 0 96px; padding: 10px 14px; display: flex; flex-direction: column;
+  justify-content: space-evenly; gap: 4px; min-width: 0;
 }
-
-/* --- Session targeting (DL-071) --------------------------------------------- */
-/* The shared picker's chip hugs the right edge of the status card, exactly
-   where the old wrap-strip lived. On wrap it right-aligns on the second
-   line, which reads fine as a trailing control. */
-.mac-target {
-  margin-left: auto;
-}
-/* The card gives the chip its own line when it needs one: let it use it, or the "waiting"
-   tag squeezed the session name down to a single letter on a phone. */
-.mac-target :deep(.agent-target-chip) { max-width: min(100%, 320px); }
-
-/* --- State actions ------------------------------------------------------------ */
-/* One compact row of icon-over-label buttons; an urgent primary action
-   gets a full-width row of its own. */
-.mac-actions {
-  flex-shrink: 0;
-  display: grid;
-  grid-template-columns: repeat(var(--action-count, 3), minmax(0, 1fr));
-  gap: 8px;
-  /* Re-keyed on every state change: the new state's actions slide in. */
-  animation: mac-actions-in 0.22s ease-out both;
-}
-@keyframes mac-actions-in {
-  from { opacity: 0; transform: translateY(6px); }
-  to { opacity: 1; transform: none; }
-}
-
-/* Pressed feedback on every control: a quick scale (per-control :active rules) plus a brighten. */
-.mac-action, .mac-shortcut, .mac-link, .mac-recap {
-  -webkit-tap-highlight-color: transparent;
-  transition: transform 0.12s ease, filter 0.12s ease, background-color 0.2s ease, border-color 0.2s ease;
-}
-.mac-action:active:not(:disabled),
-.mac-shortcut:active:not(:disabled),
-.mac-link:active:not(:disabled),
-.mac-recap:active { filter: brightness(1.18); }
-
+.focus-heading { font-size: clamp(15px, 3.8vmin, 19px); width: 100%; }
+.focus-heading svg { margin-left: 4px; }
+.focus-entry { font-size: clamp(14px, 3.7vmin, 18px); width: 100%; line-height: 1.35; }
+.focus-entry > svg { color: var(--agent-accent); width: 17px; }
+.focus-entry strong { font-weight: 550; }
+time { margin-left: auto; flex-shrink: 0; }
+dialog { width: min(94vw, 530px); max-height: 84dvh; margin: auto; padding: 16px; overscroll-behavior: contain; }
+dialog::backdrop { background: #070d1ab0; }
+dialog .focus-entry { padding: 12px 0; border-bottom: 1px solid var(--edge); overflow-wrap: anywhere; white-space: pre-wrap; }
+dialog button, .focus-back { color: inherit; border: none; border-radius: 12px; min-height: 44px; min-width: 44px; background: var(--surface); }
+.mac-actions { flex: none; }
+.focus-tools, .focus-primary { display: flex; gap: var(--gap); }
 .mac-action {
-  min-width: 0;
-  overflow: hidden;
-  -webkit-user-select: none;
-  user-select: none;
-  min-height: 60px;
-  display: inline-flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 4px;
-  padding: 6px 4px;
-  border-radius: 14px;
-  border: 1px solid rgba(255, 255, 255, 0.14);
-  background: rgba(15, 20, 28, 0.78);
-  color: inherit;
-  font-size: clamp(0.74rem, 0.7rem + 0.3vw, 0.88rem);
-  font-weight: 600;
-  line-height: 1.15;
-  text-align: center;
-  touch-action: manipulation;
-  cursor: pointer;
+  flex: 1 1 0; display: flex; align-items: center; justify-content: center;
+  min-width: 0; gap: 7px; padding: 6px; border: 1px solid var(--edge); border-radius: 15px;
+  font-size: clamp(13px, 3.5vmin, 16px); font-weight: 600;
+  background: linear-gradient(140deg, #253248, #1b283df7); color: inherit;
+  overflow-wrap: anywhere; line-height: 1.15;
 }
-
-.mac-action > svg {
-  font-size: 1.3em;
-  flex: none;
+.focus-tools .mac-action { min-height: clamp(58px, 10dvh, 90px); flex-direction: column; }
+.focus-tools svg { color: #8bbaff; font-size: 1.1875rem; }
+.focus-primary .mac-action { min-height: clamp(50px, 8dvh, 76px); font-size: clamp(14px, 3.9vmin, 18px); }
+.focus-primary .primary { flex-grow: 1.85; background: var(--agent-accent); color: #071623; border-color: #ffffff2c; font-weight: 720; }
+.focus-primary .danger { color: #ff9ba7; background: #2b293a; border-color: transparent; }
+.mac-action:disabled { opacity: .65; }
+button { font-family: inherit; cursor: pointer; }
+button:active:not(:disabled) { filter: brightness(1.13); }
+@media (orientation: landscape) {
+  .mobile-agent-console { grid-template-rows: minmax(190px, 1fr); grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
-.mac-action > span {
-  min-width: 0;
-  max-width: 100%;
-  overflow-wrap: anywhere;
-  display: -webkit-box;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
-  line-clamp: 2;
-  overflow: hidden;
+@media (orientation: landscape) and (max-height: 540px), (max-height: 625px) and (orientation: portrait) {
+  .mobile-agent-console { --gap: 7px; }
+  .mac-side { padding: 12px; gap: 6px; }
+  .mac-recap:not(.expanded) .mac-recap-label { display: none; }
+  .focus-meta { font-size: .75rem; }
+  .focus-name:has(.mac-target) { display: flex; align-items: center; gap: 6px; max-width: 86%; }
+  .focus-name:has(.mac-target) strong { flex-shrink: 0; max-width: 48%; font-size: 1rem; }
+  .mac-target { min-width: 0; }
+  .mac-target :deep(.chip-tag) { display: none; }
+  .mac-target :deep(.agent-target-chip) { padding-inline: 6px; }
+  .mac-state-label { font-size: 1.3125rem; }
+  .focus-activity { padding: 7px 12px; flex-basis: 80px; }
+  .focus-tools .mac-action { min-height: 54px; gap: 4px; }
+  .focus-primary .mac-action { min-height: 48px; }
+  .focus-tools svg { font-size: 1.0625rem; }
+  .mac-recap-text { font-size: 0.875rem; -webkit-line-clamp: 2; }
+  .mac-main { flex-basis: 120px; }
+  .mac-main .mac-shortcuts { min-height: 58px; }
+  .focus-back { min-height: 44px; }
 }
-
-.mac-action.primary {
-  background: var(--agent-accent);
-  border-color: transparent;
-  color: #0b1015;
-  box-shadow: 0 6px 18px color-mix(in srgb, var(--agent-accent) 32%, transparent);
+.mobile-agent-console.still .mac-side { transition: none; }
+@media (prefers-reduced-motion: reduce) {
+  .mac-side { transition: none; }
 }
-/* A permission prompt is the one thing to press: Approve pulses until it is answered. */
-.mobile-agent-console.state-permission .mac-action.primary {
-  animation: mac-primary-pulse 1.4s ease-out infinite;
+@media (orientation: portrait) {
+  .mobile-agent-console.no-actions { grid-template-rows: minmax(146px, .52fr) minmax(189px, 1fr); }
 }
-@keyframes mac-primary-pulse {
-  from { box-shadow: 0 0 0 0 color-mix(in srgb, var(--agent-accent) 60%, transparent); }
-  to { box-shadow: 0 0 0 12px transparent; }
+@media (prefers-reduced-motion: no-preference) {
+  .state-working:not(.still) .focus-wave { animation: drift 6s ease-in-out infinite alternate; }
+  .mobile-agent-console:not(.still) :is(.mac-actions, .focus-entry, .mac-main) { animation: settle .22s ease-out; }
 }
-
-.mac-actions.emphasizes-primary {
-  grid-template-columns: repeat(var(--secondary-action-count), minmax(0, 1fr));
-}
-
-.emphasizes-primary .mac-action.primary {
-  grid-column: 1 / -1;
-  flex-direction: row;
-  gap: 10px;
-  font-size: clamp(0.95rem, 0.9rem + 0.4vw, 1.1rem);
-}
-
-.mac-action:active:not(:disabled) { transform: scale(0.97); }
-.mac-action:disabled { opacity: 0.6; cursor: default; }
+@keyframes drift { to { transform: translateY(5px) scaleY(.85); opacity: .78; } }
+@keyframes settle { from { opacity: .45; transform: translateY(3px); } }
+:global(#app.theme-day .mobile-agent-console) { --surface: #f6f9ffff; --muted: #40516b; background: #e9effa80; }
+:global(#app.theme-day .mobile-agent-console .asb-word) { color: #154d5a; }
+:global(#app.theme-day .focus-primary .primary) { background: var(--agent-accent); }
+:global(#app.theme-day .focus-primary .danger) { color: #9f2637; background: #ffe4eb; }
+:global(#app.theme-day .focus-tools svg) { color: #275493; }
 
 /* --- Shortcuts --------------------------------------------------------------- */
 /* A wrapping grid instead of a horizontal-scroll pill row (DL-069 follow-up):
@@ -711,9 +738,10 @@ trackAgentSurfaceVisibility(
      means a resting scroll never leaves a half-cut tile (DL-166 layout). */
   scroll-snap-type: y mandatory;
 }
-.mac-shortcuts > * { scroll-snap-align: start; }
+.mac-shortcuts > * { position: relative; scroll-snap-align: start; }
 
 .mac-shortcut {
+  position: relative;
   -webkit-user-select: none;
   user-select: none;
   min-width: 0;
@@ -834,75 +862,4 @@ trackAgentSurfaceVisibility(
 
 .mac-link:active:not(:disabled) { transform: scale(0.96); }
 .mac-link:disabled { opacity: 0.6; cursor: default; }
-
-/* Landscape (DL-166 layout; the console only mounts on compact-touch screens, so this is
-   phones and the panel): the status panel fills the left column, every control sits on
-   the right - one row of state actions, then the category row, then the tiles. */
-@media (orientation: landscape) {
-  .mobile-agent-console {
-    display: grid;
-    grid-template-columns: clamp(220px, 30%, 320px) minmax(0, 1fr);
-    grid-template-rows: auto minmax(0, 1fr);
-    grid-template-areas: "side actions" "side main";
-    gap: 8px 12px;
-    overflow: hidden;
-    padding: 8px calc(12px + env(safe-area-inset-right, 0px)) calc(8px + env(safe-area-inset-bottom, 0px)) calc(12px + env(safe-area-inset-left, 0px));
-  }
-  .mobile-agent-console.no-actions { grid-template-areas: "side main" "side main"; }
-  .mac-side {
-    grid-area: side;
-    min-height: 0;
-    overflow-y: auto;
-    overscroll-behavior: contain;
-  }
-  /* The card is the panel: it takes the spare height, content centred; the recap below it
-     gets more lines than in portrait (tap still expands it). */
-  .mac-side > .agent-status-banner { flex: 1 0 auto; align-content: center; }
-  .mac-side > .agent-status-banner :deep(.asb-word) { font-size: clamp(1.5rem, 6.5vh, 2.2rem); }
-  .mac-side > .agent-status-banner :deep(.asb-glyph) { font-size: clamp(26px, 8vh, 38px); }
-  .mac-recap-text { -webkit-line-clamp: 4; line-clamp: 4; }
-  .mac-actions,
-  .mac-actions.emphasizes-primary {
-    grid-area: actions;
-    grid-template-columns: repeat(var(--action-slots, 3), minmax(0, 1fr));
-  }
-  .emphasizes-primary .mac-action.primary { grid-column: span 2; min-height: 52px; }
-  /* Icon over label: five slots in a phone's right column leave ~100px each, and a side-by-side
-     icon split "Background" mid-word. The wide primary keeps its row layout (base rule). */
-  .mac-action { min-height: 52px; gap: 3px; padding: 4px 6px; }
-  .mac-main { grid-area: main; }
-}
-
-/* The header-reveal FAB (panel-class screens) owns the bottom-right corner: keep tiles out of it. */
-html.reveal-fab-visible .mobile-agent-console { padding-bottom: calc(88px + env(safe-area-inset-bottom, 0px)); }
-@media (max-width: 600px), (max-height: 460px) {
-  html.reveal-fab-visible .mobile-agent-console { padding-bottom: calc(58px + env(safe-area-inset-bottom, 0px)); }
-}
-@media (orientation: landscape) {
-  html.reveal-fab-visible .mobile-agent-console { padding-bottom: calc(8px + env(safe-area-inset-bottom, 0px)); }
-  html.reveal-fab-visible .mac-main { padding-bottom: 80px; }
-}
-@media (orientation: landscape) and (max-height: 460px) {
-  html.reveal-fab-visible .mac-main { padding-bottom: 50px; }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .mac-session.waiting { animation: none; }
-  .mac-actions,
-  .mobile-agent-console.state-ready .mac-side > .agent-status-banner,
-  .mobile-agent-console.state-permission .mac-action.primary { animation: none; }
-  .mac-action, .mac-shortcut, .mac-link, .mac-recap { transition: none; }
-}
-/* DL-165: the link to a session - badge, edge and a caption over the actions, in the session's colour. */
-/* DL-170: a soft inset line + glow - a solid border read as a stray line on phones. */
-.mobile-agent-console.is-linked {
-  box-shadow:
-    inset 2px 0 0 color-mix(in srgb, var(--link-accent) 55%, transparent),
-    inset 14px 0 14px -14px color-mix(in srgb, var(--link-accent) 40%, transparent);
-}
-.mac-actions-for {
-  align-self: flex-start; display: inline-flex; align-items: center; gap: 6px;
-  padding: 1px 10px; border-radius: 8px; background: var(--link-accent); color: #0b1220; font-weight: 700;
-  font-size: clamp(0.62rem, 0.8vw + 0.34rem, 0.82rem); max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
-}
 </style>

@@ -57,6 +57,17 @@ beforeEach(() => {
 })
 
 describe('nowPlaying service', () => {
+  it('synchronizes the Play / Stop key on load and reconnect between socket events', async () => {
+    mockApi({ available: true, track: trackPayload() })
+    await freshService()
+    const { conditionalState } = await import('@/services/conditionalState')
+    expect(conditionalState.nowPlaying.playing).toBe(true)
+    mockApi({ available: true, track: null })
+    socketHandlers.get('connect')?.(undefined)
+    await flushPromises()
+    expect(conditionalState.nowPlaying.playing).toBe(false)
+  })
+
   it('starts in the loading state until the first sync resolves', async () => {
     apiGet.mockReturnValue(new Promise(() => {})) // never resolves
     const svc = await freshService()

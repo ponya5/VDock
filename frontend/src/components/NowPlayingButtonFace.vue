@@ -6,6 +6,7 @@
  * The press itself is intercepted upstream (media_play_pause toggle) —
  * this component is display only.
  */
+import NowPlayingProgress from '@/components/NowPlayingProgress.vue'
 import { computed, ref, watch } from 'vue'
 import { FontAwesomeIcon } from '@fortawesome/vue-fontawesome'
 import {
@@ -14,9 +15,9 @@ import {
   useNowPlaying,
 } from '@/services/nowPlaying'
 
-const props = defineProps<{ compact?: boolean }>()
+const props = defineProps<{ compact?: boolean; layoutEdit?: boolean }>()
 
-const { track, playing, available, artUrl } = useNowPlaying()
+const { track, playing, available, artUrl, accessDenied } = useNowPlaying()
 
 const artFailed = ref(false)
 watch(artUrl, () => { artFailed.value = false })
@@ -28,14 +29,11 @@ const brandIcon = computed(() => nowPlayingIcon(track.value))
 const brandClass = computed(() =>
   track.value?.site ? `is-${track.value.site.toLowerCase()}` : '')
 
-const progressPct = computed(() => {
-  const t = track.value
-  if (!t?.duration_s || !t.position_s) return null
-  return Math.min(100, Math.max(0, (t.position_s / t.duration_s) * 100))
-})
-
 const stateText = computed(() => {
   if (available.value === false) return 'No media session'
+  if (!track.value && accessDenied.value.length) {
+    return `Allow VDock access to ${accessDenied.value.join(' and ')} in Mac Automation settings`
+  }
   if (!track.value) return 'Nothing playing'
   return playing.value ? 'Playing' : 'Paused'
 })
@@ -56,14 +54,12 @@ const stateText = computed(() => {
           <FontAwesomeIcon :icon="['fas', playing ? 'pause' : 'play']" />
           {{ stateText }}
         </span>
-        <div v-if="progressPct !== null" class="np-progress">
-          <div class="np-progress-fill" :style="{ width: `${progressPct}%` }" />
-        </div>
+        <NowPlayingProgress :track="track" :disabled="layoutEdit" />
       </div>
     </template>
     <template v-else>
       <div class="np-empty">
-        <FontAwesomeIcon :icon="['fas', 'music']" />
+        <span class="np-record" aria-hidden="true"></span>
         <span>{{ stateText }}</span>
       </div>
     </template>
@@ -158,43 +154,85 @@ const stateText = computed(() => {
   opacity: 0.7;
 }
 
-.np-progress {
-  height: clamp(3px, 1.4cqh, 9px);
-  width: 100%;
-  max-width: clamp(80px, 62%, 560px);
-  border-radius: 2px;
-  background: rgba(255, 255, 255, 0.14);
-  overflow: hidden;
-  margin-top: 3px;
-}
-
-.np-progress-fill {
-  height: 100%;
-  border-radius: inherit;
-  background: currentColor;
-  opacity: 0.85;
-  transition: width 1s linear;
-}
-
 .np-empty {
   display: flex;
   align-items: center;
   justify-content: center;
   gap: 8px;
   width: 100%;
-  font-size: 0.8em;
-  opacity: 0.55;
+  flex-direction: column;
+  font-size: clamp(12px, min(7cqh, 5cqw), 24px);
+  opacity: 0.85;
+  line-height: 1.2;
+}
+
+/* Grooves behind the source glyph when the player supplies no cover. */
+.np-record, .np-art:has(.np-art-fallback) {
+  border-radius: 50%;
+  background:
+    radial-gradient(circle, #141e27 3%, #bbd3ba 4% 26%, transparent 27%),
+    repeating-radial-gradient(circle, #e0eef016 0 1px, transparent 1px 3px),
+    conic-gradient(from 35deg, #10171c, #405057 15%, #10171c 30% 50%, #405057 65%, #10171c 80%);
+  box-shadow: inset 0 0 0 1px #e4f9ff36, 0 4px 12px #0b141b66;
+}
+.np-record { width: min(50cqh, 54cqw, 164px); aspect-ratio: 1; }
+.np-art:has(.np-art-fallback) .np-brand {
+  padding: 4%;
+  background: #121e24;
+  border-radius: 50%;
+}
+@container (max-height: 84px) {
+  .np-empty { flex-direction: row; }
+  .np-record { width: min(38cqh, 20cqw); }
+}
+
+@container (min-height: 144px) {
+  .np-title { white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
 }
 
 /* Tall / square cards: the art takes the top, big and centred, with the text below it. */
-@container (max-aspect-ratio: 1/1) {
+@container (max-aspect-ratio: 1/1) and (min-height: 180px) {
   .np-inner { flex-direction: column; justify-content: center; text-align: center; }
-  .np-art { width: min(86cqw, 56cqh); }
+  .np-art { width: min(82cqw, 49cqh, 100cqh - 122px); }
   .np-meta { flex: none; align-items: center; width: 100%; }
+  .np-title, .np-artist { max-width: 100%; }
   .np-state { justify-content: center; }
   .np-progress { max-width: 80%; }
 }
 
-.compact .np-artist,
-.compact .np-progress { display: none; }
+/* A wide merged key has room for more than a scaled-down caption. */
+@container (min-width: 300px) and (min-height: 140px) {
+  .np-inner { gap: clamp(14px, 3cqw, 36px); padding-inline: clamp(10px, 3cqw, 28px); }
+  .np-title { font-size: clamp(18px, min(6cqw, 11cqh), 48px); }
+  .np-artist { font-size: clamp(14px, min(4cqw, 7cqh), 28px); }
+  .np-state { font-size: clamp(12px, 5cqh, 18px); }
+  .np-progress { margin-top: 7px; max-width: min(88%, 560px); }
+}
+
+@container (max-height: 114px) {
+  .np-inner { gap: 6px; padding: 2px 5px; }
+  .np-state { display: none; }
+  .np-title { font-size: clamp(12px, 4cqw, 14px); }
+  .np-artist { font-size: clamp(10px, 4cqw, 12px); }
+  .np-art { width: min(30cqw, 70cqh); }
+}
+@container (max-height: 78px) {
+  .np-meta { gap: 0; }
+  .np-artist { display: none; }
+}
+@container (max-width: 145px) {
+  .np-art { display: none; }
+  .np-title { font-size: clamp(12px, 4cqw, 14px); }
+}
+@container (min-width: 260px) and (max-width: 460px) and (min-height: 210px) and (aspect-ratio > 1/1) {
+  .np-inner { display: grid; grid-template-columns: 33% 1fr; grid-template-rows: auto 48px; align-content: center; gap: 12px; }
+  .np-meta { display: contents; }
+  .np-art { width: 100%; grid-area: 1 / 1; }
+  .np-title, .np-artist, .np-state { grid-area: 1 / 2; }
+  .np-title { font-size: clamp(16px, 5cqw, 18px); align-self: start; }
+  .np-artist { margin-top: 20px; }
+  .np-state { align-self: end; }
+  .np-progress { grid-column: 1 / -1; max-width: none; }
+}
+.compact .np-artist { display: none; }
 </style>

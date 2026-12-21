@@ -193,6 +193,8 @@ function resolveSceneProfileId(
   scene: SceneLink,
   integrations?: readonly AppIntegration[],
 ): string | null {
+  // Desktop surfaces must never inherit CLI status/actions from a shared host.
+  if (scene.appId === 'claude-cowork' || scene.appId === 'chatgpt') return scene.appId
   const stampedId = canonicalAppId(scene.appId)
   // Trusted until profiles load (they're the verifier) — or when the load
   // ultimately failed, in which case the raw stamp is the best guess anyway.

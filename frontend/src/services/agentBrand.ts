@@ -48,7 +48,7 @@ const BRANDS: Record<string, AgentBrand> = {
     pale: '#fff1e8',
   },
   cursor: {
-    logo: '/logos/cursor.png',
+    logo: '/logos/grok-build.png',
     rgb: '203, 213, 225',
     lightRgb: '241, 245, 249',
     bgRgb: '15, 17, 21',

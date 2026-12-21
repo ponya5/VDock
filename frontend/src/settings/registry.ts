@@ -56,7 +56,7 @@ export const SECTIONS: SettingsSection[] = [
   {
     id: 'appearance', name: 'Appearance', icon: ['fas', 'palette'], tour: 'nav-appearance',
     pages: [
-      { id: 'buttons', name: 'Buttons', title: 'Buttons', blurb: 'Sizing, motion and press feedback for every deck key.', panels: ['AppearanceButtons'], anchors: ['sizing', 'touch', 'design', 'apply-all', 'motion', 'feedback'] },
+      { id: 'buttons', name: 'Buttons', title: 'Buttons', blurb: 'Sizing, motion and press feedback for every deck key.', panels: ['AppearanceButtons'], anchors: ['sizing', 'touch', 'design', 'apply-all', 'motion', 'icon-motion', 'feedback'] },
       { id: 'layout', name: 'Layout & sidebar', title: 'Layout & sidebar', blurb: 'The docked sidebar and dashboard font.', panels: ['AppearanceLayout'], anchors: ['display', 'day-mode', 'rail-autohide', 'typography', 'clock-format', 'sidebar'] },
       { id: 'background', name: 'Background', title: 'Background', blurb: 'Dashboard wallpaper and per-scene overrides.', panels: ['AppearanceBackground'], anchors: ['dashboard-bg', 'scene-bg'] },
       { id: 'screensaver', name: 'Screen saver', title: 'Screen saver', blurb: 'Idle screen widgets, timing and its own backdrop.', panels: ['ScreensaverPanel'], anchors: ['ss-general', 'ss-spectrum', 'ss-background', 'ss-widgets'], tour: 'subtab-screensaver' },
@@ -119,6 +119,7 @@ export const SEARCH: SearchEntry[] = [
   { label: 'Button Size & Transparency', keywords: 'button size labels tooltips transparency display', section: 'appearance', page: 'buttons', anchor: 'sizing', icon: ['fas', 'table-cells-large'] },
   { label: 'Apply to All Keys', keywords: 'apply all buttons keys undo reset default look review same appearance behaviour', section: 'appearance', page: 'buttons', anchor: 'apply-all', icon: ['fas', 'clone'] },
   { label: 'Button Behaviour', keywords: 'button animation icon loop effect style apply all key design', section: 'appearance', page: 'buttons', anchor: 'design', icon: ['fas', 'sliders'] },
+  { label: 'Icon animation', keywords: 'icon motion idle loop float bob spin halo orbit jump tilt flip swing pulse heartbeat squash', section: 'appearance', page: 'buttons', anchor: 'icon-motion', icon: ['fas', 'star'] },
   { label: 'Motion & Animation', keywords: 'motion animation press idle icon tilt wiggle', section: 'appearance', page: 'buttons', anchor: 'motion', icon: ['fas', 'wand-magic-sparkles'] },
   { label: 'Press Sound', keywords: 'sound audio click feedback labels tooltips', section: 'appearance', page: 'buttons', anchor: 'feedback', icon: ['fas', 'volume-high'] },
   { label: 'Display', keywords: 'display light dark', section: 'appearance', page: 'layout', anchor: 'display', icon: ['fas', 'display'] },

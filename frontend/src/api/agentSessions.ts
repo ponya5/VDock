@@ -1,3 +1,4 @@
+import { exeKey } from '@/utils/appExe'
 import apiClient from '@/api/client'
 
 /**
@@ -37,7 +38,8 @@ export async function fetchAgentSessions(source: string): Promise<AgentSessionsR
   // backend receives `params[source]` instead of `source` → 400.
   const { data } = await apiClient.get('/agent-sessions', { source })
   return {
-    sessions: data.sessions ?? [],
+    sessions: (data.sessions ?? []).map((session: AgentSessionInfo) =>
+      exeKey(session.host) === 'cursor' ? { ...session, host: 'Grok Build' } : session),
     pinned_pid: data.pinned_pid ?? null,
     resolved_pid: data.resolved_pid ?? null,
   }

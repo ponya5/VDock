@@ -13,7 +13,9 @@ export type ConnectionStatus = 'connected' | 'reconnecting' | 'offline'
 export const RECONNECTING_AFTER_MS = 2000
 export const OFFLINE_AFTER_MS = 15000
 
-export const connection = reactive<{ status: ConnectionStatus }>({ status: 'connected' })
+// The header reports a live connection only after a successful handshake.
+// The outage banner still uses its own grace periods.
+export const connection = reactive<{ status: ConnectionStatus; live: boolean }>({ status: 'connected', live: false })
 
 let down = false
 let reconnectingTimer: ReturnType<typeof setTimeout> | null = null
@@ -28,6 +30,7 @@ function clearTimers() {
 
 /** The socket dropped or a connect attempt failed. Repeats keep the original clock. */
 export function markDisconnected() {
+  connection.live = false
   if (down) return
   down = true
   reconnectingTimer = setTimeout(() => { connection.status = 'reconnecting' }, RECONNECTING_AFTER_MS)
@@ -44,6 +47,7 @@ export function isConnectionDown(): boolean {
 }
 
 export function markConnected() {
+  connection.live = true
   down = false
   clearTimers()
   connection.status = 'connected'

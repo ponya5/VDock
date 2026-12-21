@@ -24,6 +24,35 @@ export interface ResolvedVisual {
   }
 }
 
+// Resolve at render time so changing a key's action also updates its finish.
+export function actionFinish(action: Button['action']): EffectType {
+  if (action?.release_action || action?.trigger === 'press') return 'statuskey'
+  // Integration packs register action types dynamically, outside ActionType.
+  const type: string | undefined = action?.type
+  switch (type) {
+    case 'command': return 'terminal'
+    case 'agent_dictate': return 'statuskey'
+    case 'codex_approve':
+    case 'cc_approve':
+    case 'cursor_accept':
+    case 'copilot_accept': return 'glowglass'
+    case 'slider': return 'deckkey'
+    case 'now_playing': return 'fullart'
+    case 'goto_page': return 'folder'
+    case 'toggle': return 'statuskey'
+    case 'cross_platform':
+      switch (action?.config?.action) {
+        case 'run_command': return 'terminal'
+        case 'volume_up':
+        case 'volume_down': return 'ocean'
+        case 'volume_mute': return 'statuskey'
+        case 'media_next':
+        case 'media_previous': return 'glass'
+      }
+  }
+  return 'deckkey'
+}
+
 /**
  * Resolves the brand tint colour for a button.
  * Resolves with the following precedence:
@@ -140,7 +169,7 @@ export function resolveButtonVisual(button: Button): ResolvedVisual {
       value: fillValue
     },
     effect: {
-      type: effectType,
+      type: effectType === 'byaction' ? actionFinish(button.action) : effectType,
       tint: effectTint,
       intensity: effectIntensity
     },

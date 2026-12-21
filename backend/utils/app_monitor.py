@@ -3,13 +3,88 @@ Background service to monitor running applications and detect active window.
 Used for automatic scene switching based on active application.
 """
 
+from collections import deque
 import logging
 import platform
+import re
 import threading
 import time
 from typing import Any, Callable, Dict, List, Optional
 
 import psutil
+
+
+def _openai_view(title: str, document: str = '') -> Optional[str]:
+    """Use only explicit view markers. The shared bundle id identifies neither tab."""
+    if re.match(r'^(?:https://chatgpt\.com|app://[^/]+)/codex(?:[/?#]|$)', document, re.I):
+        return 'codex'
+    if re.match(r'^https://chatgpt\.com/c/', document, re.I):
+        return 'chatgpt'
+    parts = re.split(r'\s+[—–|-]\s+', title.strip().lower())
+    if 'codex' in parts:
+        return 'codex'
+    if 'chatgpt' in parts and len(parts) > 1:
+        return 'chatgpt'
+    return None
+
+
+def _openai_mode_switch(window, attr) -> Optional[str]:
+    """Read the desktop shell's current mode, never the conversation tree.
+
+    Accessibility exposes the shared app's mode picker as a pop-up inside
+    app-shell-sidebar. Ignore the project list, messages, editor and toolbar.
+    """
+    pending = deque([(window, False)])
+    for _ in range(96):
+        if not pending:
+            break
+        node, sidebar = pending.popleft()
+        role = attr(node, 'AXRole')
+        if sidebar and role == 'AXPopUpButton':
+            label = str(attr(node, 'AXTitle') or attr(node, 'AXDescription') or '')
+            match = re.fullmatch(
+                r'\s*switch mode[.,: ]+current mode[.,: ]+(codex|chatgpt)[. ]*', label, re.I)
+            if match:
+                return match[1].lower()
+        if role not in ('AXWindow', 'AXScrollArea', 'AXWebArea', 'AXGroup', 'AXSplitGroup'):
+            continue
+        if not sidebar and role == 'AXGroup':
+            sidebar = attr(node, 'AXDOMIdentifier') == 'app-shell-sidebar'
+            if not sidebar:
+                classes = attr(node, 'AXDOMClassList') or ()
+                sidebar = 'sidebar-navigation' in classes or 'app-shell-sidebar' in classes
+            if sidebar:
+                pending.clear()
+        children = attr(node, 'AXChildren') or ()
+        pending.extend((child, sidebar) for child in children[:8])
+    return None
+
+
+def _macos_openai_view(pid: int) -> Optional[str]:
+    """Read window metadata only when already trusted. Never send it to clients."""
+    try:
+        from ApplicationServices import (AXIsProcessTrusted, AXUIElementCreateApplication,
+                                         AXUIElementCopyAttributeValue, AXUIElementSetAttributeValue)
+        if not AXIsProcessTrusted():
+            return None
+
+        def attr(element, key):
+            err, result = AXUIElementCopyAttributeValue(element, key, None)
+            return None if err else result
+
+        app = AXUIElementCreateApplication(pid)
+        # Electron creates the accessible web area on demand.
+        AXUIElementSetAttributeValue(app, 'AXManualAccessibility', True)
+        window = attr(app, 'AXFocusedWindow')
+        if window is not None:
+            mode = _openai_mode_switch(window, attr)
+            if mode:
+                return mode
+            return _openai_view(str(attr(window, 'AXTitle') or ''),
+                                str(attr(window, 'AXDocument') or ''))
+    except Exception:
+        logger.debug('Desktop view unavailable')
+    return None
 
 logger = logging.getLogger('vdock')
 
@@ -63,9 +138,11 @@ class AppMonitor:
             window_title = win32gui.GetWindowText(hwnd)
             try:
                 process = psutil.Process(pid)
+                exe = process.name()
                 return {
-                    "name": process.name(),
-                    "exe": process.name(),
+                    "name": exe,
+                    "exe": exe,
+                    "view_id": _openai_view(window_title) if exe.lower() in ('chatgpt.exe', 'codex.exe') else None,
                     "path": process.exe(),
                     "pid": pid,
                     "hwnd": hwnd,
@@ -90,12 +167,16 @@ class AppMonitor:
             app_path = active_app.get('NSApplicationPath', '')
             pid = active_app.get('NSApplicationProcessIdentifier', 0)
             exe_name = app_path.split('/')[-1] if app_path else app_name
+            bundle = active_app.get('NSApplicationBundleIdentifier', '')
+            shared = bundle == 'com.openai.codex' or exe_name.lower() in ('chatgpt.app', 'codex.app')
             return {
                 "name": app_name,
                 "exe": exe_name,
                 "path": app_path,
                 "pid": pid,
                 "window_title": app_name,
+                "bundle_id": bundle,
+                "view_id": _macos_openai_view(pid) if shared else None,
             }
         except Exception as e:
             logger.error("Error getting active window (macOS): %s", e)
@@ -178,7 +259,7 @@ class AppMonitor:
                         else None
                     )
                     new_exe = active_app.get("exe")
-                    if current_exe != new_exe:
+                    if current_exe != new_exe or (self.current_app or {}).get('view_id') != active_app.get('view_id'):
                         self.current_app = active_app
                         logger.info(
                             "Active app changed to: %s", active_app['exe']

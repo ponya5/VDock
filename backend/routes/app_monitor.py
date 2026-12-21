@@ -88,7 +88,9 @@ def current_app():
 def active_app():
     """Get the currently monitored active application."""
     monitor = get_app_monitor()
-    current = monitor.get_current_app()
+    # Deck clients can outlive the backend during an update/restart. Keep
+    # their reads live until monitoring restarts without starting a worker on GET.
+    current = monitor.get_current_app() if monitor.running else get_current_active_app()
     
     if current:
         return jsonify(current)

@@ -4,7 +4,7 @@
  */
 
 import apiClient from '@/api/client'
-import type { RunningApp, AppIntegration } from '@/types'
+import type { RunningApp } from '@/types'
 
 interface AppMonitorStatus {
   running: boolean
@@ -21,7 +21,7 @@ class AppMonitorService {
   /**
    * Start monitoring the active application
    */
-  async start(pollInterval: number = 5000): Promise<boolean> {
+  async start(pollInterval: number = 2000): Promise<boolean> {
     if (this.isMonitoring) {
       console.warn('App monitoring already running')
       return true
@@ -124,7 +124,7 @@ class AppMonitorService {
       const currentExe = this.currentApp?.exe
       const newExe = activeApp.exe
 
-      if (currentExe !== newExe) {
+      if (currentExe !== newExe || this.currentApp?.view_id !== activeApp.view_id) {
         console.warn(`Active app changed: ${currentExe} -> ${newExe}`)
         this.currentApp = activeApp
 
@@ -167,7 +167,10 @@ class AppMonitorService {
    */
   async getCurrentActiveApp(): Promise<RunningApp | null> {
     try {
+      const prior = this.currentApp
       const response = await apiClient.get<RunningApp>('/app-monitor/current-app')
+      // Do not repeat the initial choice on the first monitor tick.
+      if (this.isMonitoring && prior === this.currentApp) this.currentApp = response.data
       return response.data
     } catch (error) {
       console.error('Failed to get current active app:', error)

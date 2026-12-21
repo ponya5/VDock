@@ -52,7 +52,10 @@ describe('safe-area padding', () => {
   })
 
   it('does not double-pad surfaces that already handle the inset themselves', () => {
-    expect(read('components/MobileAgentConsole.vue')).toContain('env(safe-area-inset-bottom')
+    expect(read('components/MobileDeckChrome.vue')).toMatch(/\.mc-footer\s*\{[^}]*env\(safe-area-inset-bottom/)
+    expect(dashboard).toContain('.dashboard-view.has-scene-footer .deck-grid-host { padding-bottom: 0; }')
+    expect(dashboard).toContain('--console-bottom: env(safe-area-inset-bottom')
+    expect(read('components/MobileAgentConsole.vue')).toContain('var(--console-bottom, 0px)')
     expect(dashboard).not.toMatch(/\.device-phone[^{]*\.mobile-agent-console/)
   })
 })
@@ -80,9 +83,12 @@ describe('44 px phone and tablet targets', () => {
     expect(phoneRule(toast, '\\.details-toggle')).toBe(true)
   })
 
-  it('extends the slider quick-jump chip hit area on phones without resizing it', () => {
+  it('keeps the slider drag band and preset targets separate on phones', () => {
     const slider = read('components/SliderButtonFace.vue')
-    expect(slider).toMatch(/device-phone[^{]*\.slider-preset::before\s*\{[^}]*inset:\s*-14px -2px/)
+    expect(slider).toMatch(/\.slider-track\s*\{[^}]*height: 48px/)
+    expect(slider).toMatch(/\.slider-preset\s*\{[^}]*height: 44px/)
+    expect(slider).toMatch(/\.slider-choices\s*\{[^}]*width: 44px;[^}]*height: 44px/)
+    expect(slider).not.toContain('.slider-preset::before')
   })
 
   it('makes the Mission Control close button 44 px', () => {

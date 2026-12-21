@@ -1,3 +1,4 @@
+import { canOpenSettings } from '@/utils/settingsAccess'
 import type { Router } from 'vue-router'
 
 interface ElectronBridge {
@@ -34,6 +35,7 @@ export function openStandaloneSettings({
   query = {},
   returnMainWindowToDashboard = false,
 }: OpenStandaloneSettingsOptions): boolean {
+  if (!canOpenSettings()) return false
   const settingsUrl = buildStandaloneSettingsUrl(router, query)
   const electronBridge = (window as Window & { electronAPI?: ElectronBridge }).electronAPI
 

@@ -1,5 +1,5 @@
 <template>
-  <Teleport to="body">
+  <Teleport :to="alertSlot || 'body'">
     <Transition name="dock-pop">
       <div
         v-if="enabled && alerts.alerts.value.length"
@@ -49,6 +49,7 @@
 </template>
 
 <script setup lang="ts">
+import { useMobileChromeRail } from '@/composables/useMobileChromeRail'
 import { computed } from 'vue'
 import { FontAwesomeIcon } from '@fortawesome/vue-fontawesome'
 import { agentBrandFor, agentBrandVars } from '@/services/agentBrand'
@@ -70,6 +71,7 @@ import { openMissionControl } from '@/services/missionControl'
 
 const alerts = useAgentAlerts()
 const settingsStore = useSettingsStore()
+const { alertSlot } = useMobileChromeRail()
 
 const enabled = computed(() =>
   settingsStore.agentAlertsEnabled !== false &&

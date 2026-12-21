@@ -26,3 +26,13 @@ describe('relinkAppIntegrations', () => {
     expect(relinkAppIntegrations([int('cursor.exe', '')], [scene('s1')])).toBeNull()
   })
 })
+
+it('links older coding and desktop surfaces separately and leaves disabled links alone', () => {
+  const pair = ['codex', 'chatgpt'].map(appId => ({ ...scene(appId), appId }))
+  const off = { ...int('Codex.app', 'codex'), enabled: false }
+  const fixed = relinkAppIntegrations([off], pair)!
+  expect(fixed[0]).toEqual(off)
+  expect(fixed[1]).toMatchObject({ appExe: 'chatgpt', sceneId: 'chatgpt', enabled: true })
+  expect(relinkAppIntegrations(fixed, pair)).toBeNull()
+  expect(relinkAppIntegrations([], pair)?.[0].sceneId).toBe('codex')
+})

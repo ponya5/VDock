@@ -10,6 +10,7 @@
           :class="{ active: activeCategory === cat.id }"
           @click="selectCategory(cat.id)"
           :title="cat.label"
+          :aria-pressed="activeCategory === cat.id"
         >
           <FontAwesomeIcon :icon="cat.icon" class="category-icon" />
           <span class="category-label">{{ cat.label }}</span>
@@ -37,12 +38,13 @@
             >
               <div class="preset-icon-wrapper">
                 <img
-                  v-if="preset.icon.type === 'logo'"
-                  :src="`/logos/${preset.icon.value}`"
-                  :alt="preset.name"
+                  v-if="preset.icon.type === 'logo' && !brokenLogos.has(preset.icon.value)"
+                  :src="preset.icon.value"
+                  alt=""
                   class="preset-logo"
-                  @error="handleImgError"
+                  @error="brokenLogos.add(preset.icon.value)"
                 />
+                <span v-else-if="preset.icon.type === 'logo'" class="logo-initial" aria-hidden="true">{{ preset.name[0] }}</span>
                 <FontAwesomeIcon
                   v-else
                   :icon="preset.icon.value.split(':')"
@@ -64,6 +66,7 @@
             :key="p"
             class="dot-indicator"
             :class="{ active: currentPage === p - 1 }"
+            :aria-current="currentPage === p - 1 ? 'page' : undefined"
             @click="currentPage = p - 1"
             :aria-label="`Go to page ${p}`"
           />
@@ -161,13 +164,7 @@ function handlePresetSelect(preset: ButtonPreset) {
   emit('select', button)
 }
 
-function handleImgError(e: Event) {
-  // If logo fails to load, replace image element with a generic icon dynamically
-  const target = e.target as HTMLImageElement
-  if (target) {
-    target.style.display = 'none'
-  }
-}
+const brokenLogos = ref(new Set<string>())
 
 // Wire swipe gesture for page navigation
 useSwipe(gridRef, {
@@ -178,6 +175,10 @@ useSwipe(gridRef, {
       currentPage.value--
     }
   }
+})
+
+watch([activeCategory, currentPage], () => {
+  if (gridRef.value) gridRef.value.scrollTop = 0
 })
 
 // Reload recents on modal visibility change
@@ -199,7 +200,7 @@ onMounted(() => {
   top: 0;
   left: 0;
   width: 100vw;
-  height: 100vh;
+  height: 100dvh;
   background-color: rgba(0, 0, 0, 0.4);
   backdrop-filter: blur(8px);
   z-index: 1000;
@@ -210,11 +211,10 @@ onMounted(() => {
 
 .quick-add-modal {
   display: flex;
-  width: 85vw;
-  max-width: 760px;
-  height: 70vh;
-  max-height: 480px;
-  background-color: var(--color-surface);
+  width: min(94vw, 840px);
+  height: min(90dvh, 560px);
+  background: linear-gradient(155deg, #1c263e, #101623 78%);
+  color: #f0f5ff;
   border: 1px solid var(--color-border);
   border-radius: var(--radius-lg);
   overflow: hidden;
@@ -258,9 +258,9 @@ onMounted(() => {
 }
 
 .category-tab.active {
-  background-color: rgba(255, 255, 255, 0.1);
-  color: var(--color-primary);
-  border-left: 3px solid var(--color-primary);
+  background-color: #30405b;
+  color: #a1f4de;
+  border-left: 3px solid #85dfd5;
 }
 
 .category-icon {
@@ -294,15 +294,16 @@ onMounted(() => {
 
 .presets-grid-container {
   flex: 1;
-  overflow: hidden;
+  min-height: 0;
+  overflow-y: auto;
   display: flex;
   flex-direction: column;
 }
 
 .presets-grid {
   display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
-  grid-template-rows: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 112px), 1fr));
+  grid-auto-rows: minmax(96px, 1fr);
   gap: var(--spacing-sm);
   flex: 1;
 }
@@ -312,9 +313,10 @@ onMounted(() => {
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  background-color: rgba(255, 255, 255, 0.03);
+  background: radial-gradient(ellipse at 50% -15%, color-mix(in srgb, var(--preset-color, #99c2ff) 20%, transparent), transparent 80%), #1a2232;
   border: 1px solid var(--color-border);
-  border-radius: var(--radius-md);
+  border-radius: 16px;
+  box-shadow: inset 0 1px #ffffff10;
   cursor: pointer;
   transition: all 0.2s var(--ease-out);
   padding: var(--spacing-xs);
@@ -376,6 +378,7 @@ onMounted(() => {
 }
 
 .dot-indicator {
+  flex: none;
   width: 8px;
   height: 8px;
   border-radius: 50%;
@@ -390,5 +393,15 @@ onMounted(() => {
 
 .dot-indicator.active {
   background-color: var(--color-primary);
+}
+.quick-add-modal :is(.presets-header h2,.preset-name,.category-tab:not(.active),.empty-presets) { color: #e2eafb; }
+.logo-initial { font-weight: 700; color: #ddedff; }
+.preset-card:active .preset-icon-wrapper { scale: .92; }
+.presets-footer { overflow-x: auto; justify-content: safe center; }
+@media (max-width: 640px) {
+  .quick-add-modal { flex-direction: column; }
+  .category-rail { flex-direction: row; flex: none; width: 100%; overflow-x: auto; }
+  .category-tab { flex: none; width: auto; min-width: 88px; min-height: 48px; padding: 8px 12px; }
+  .presets-panel { padding: 12px; }
 }
 </style>

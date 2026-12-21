@@ -135,3 +135,61 @@ describe('useButtonActions.handleButtonEdit', () => {
     expect(actions.editingButton.value?.id).toBe('b1')
   })
 })
+
+describe('action-aware finishes', () => {
+  it('follows a changed action without overwriting the saved choice or span', async () => {
+    const volume = { type: 'cross_platform', config: { action: 'volume_up' } }
+    const wrapper = mountKey(volume)
+    const key = makeButton(volume)
+    key.layers = { effect: { type: 'byaction', tint: 'brand' } }
+    key.size = { cols: 3, rows: 1 }
+    await wrapper.setProps({ button: key })
+    expect(wrapper.classes()).toContain('deck-button-ocean')
+    const style = (wrapper.element as HTMLElement).style
+    expect(style.gridColumn).toBe('1 / span 3')
+    const hold = { ...key, action: { type: 'agent_dictate', config: {} } }
+    await wrapper.setProps({ button: hold })
+    expect(wrapper.classes()).toContain('deck-button-statuskey')
+    expect(style.gridColumn).toBe('1 / span 3')
+    expect(style.gridRow).toBe('1 / span 1')
+    expect(key.layers.effect?.type).toBe('byaction')
+    await wrapper.setProps({ button: { ...key, action: { type: 'cc_approve', config: {} } } })
+    expect(wrapper.classes()).toContain('deck-button-glowglass')
+    await wrapper.setProps({ button: { ...hold, layers: { effect: { type: 'paper', tint: 'brand' } } } })
+    expect(wrapper.classes()).toContain('deck-button-paper')
+  })
+
+  it('replays feedback on each press and skips disabled keys', async () => {
+    const action = { type: 'command', config: {} }
+    const wrapper = mountKey(action)
+    const key = makeButton(action)
+    key.layers = { effect: { type: 'byaction', tint: 'brand' } }
+    await wrapper.setProps({ button: { ...key, enabled: false } })
+    await wrapper.trigger('pointerdown')
+    expect(wrapper.find('.key-feedback').exists()).toBe(false)
+    await wrapper.setProps({ button: key })
+    expect(wrapper.classes()).toContain('deck-button-terminal')
+    await wrapper.trigger('pointerdown')
+    const first = wrapper.get('.key-feedback').element
+    await wrapper.trigger('pointerup')
+    await wrapper.trigger('pointerdown')
+    expect(wrapper.findAll('.key-feedback')).toHaveLength(1)
+    expect(wrapper.get('.key-feedback').element).not.toBe(first)
+  })
+})
+
+describe('selected press feedback', () => {
+  it('uses the chosen effect on an inner surface, removes it on completion and honors Still', async () => {
+    const key = makeButton({ type: 'command', config: {} })
+    const wrapper = mountKey(key.action!)
+    key.style = { animation: 'ripple' }
+    await wrapper.setProps({ button: key })
+    await wrapper.trigger('pointerdown')
+    expect(wrapper.get('.key-feedback').attributes('data-motion')).toBe('ripple')
+    await wrapper.get('.key-feedback').trigger('animationend')
+    expect(wrapper.find('.key-feedback').exists()).toBe(false)
+    await wrapper.setProps({ button: { ...key, style: { animation: 'quiet' } } })
+    await wrapper.trigger('pointerdown')
+    expect(wrapper.find('.key-feedback').exists()).toBe(false)
+  })
+})

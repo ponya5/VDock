@@ -106,3 +106,22 @@ test('Property 11: Long-press cancels if pointer moves past threshold', () => {
     );
     vi.useRealTimers();
 });
+
+test('a touch flick can cross the threshold on release without a final move event', () => {
+    const target = ref(document.createElement('div'));
+    const end = vi.fn();
+    useSwipe(target, { onSwipeEnd: end });
+    const touch = (type: string, clientX: number) => {
+        const event = new MockPointerEvent(type, { clientX, clientY: 30 });
+        Object.defineProperty(event, 'pointerType', { value: 'touch' });
+        target.value.dispatchEvent(event);
+    };
+    touch('pointerdown', 120);
+    touch('pointermove', 90);
+    touch('pointerup', 34);
+    expect(end).toHaveBeenCalledWith('LEFT', 1);
+    touch('pointerdown', 25);
+    touch('pointercancel', 100);
+    touch('pointerup', 180);
+    expect(end).toHaveBeenCalledTimes(1);
+});

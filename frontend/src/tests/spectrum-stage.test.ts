@@ -8,7 +8,7 @@ import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 
 const executeAction = vi.fn().mockResolvedValue({ success: true })
-const socketHandlers = new Map<string, (payload: unknown) => void>()
+const socketHandlers = vi.hoisted(() => new Map<string, (payload: unknown) => void>())
 const apiGet = vi.fn().mockResolvedValue({ data: { success: true, available: false, track: null } })
 
 vi.mock('@/api/socket', () => ({

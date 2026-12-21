@@ -6,7 +6,7 @@
 import { appMonitorService } from './appMonitor'
 import { appMatchesExe, exeKey } from '@/utils/appExe'
 import { fetchAgentSessions } from '@/api/agentSessions'
-import type { RunningApp, AppIntegration, Profile } from '@/types'
+import type { RunningApp, AppIntegration } from '@/types'
 
 /** How often to re-check for a Claude session while Cursor stays in front. */
 const AGENT_POLL_MS = 3000
@@ -20,8 +20,15 @@ class AutoSceneSwitcher {
   // App.vue/settings so this stays free of store imports.
   private claudeSceneId: (() => string | null) | null = null
   private claudeAware: () => boolean = () => true
-  private agentTimer: ReturnType<typeof setInterval> | null = null
+  private agentTimer: ReturnType<typeof setTimeout> | null = null
   private agentApp: RunningApp | null = null
+  private focusRevision = 0
+  private lastDesktopScene: string | null = null
+
+  rememberDesktopScene(sceneId: string | null): void {
+    this.lastDesktopScene = sceneId
+  }
+
   private lastEmitted: string | null = null
 
   /**
@@ -35,17 +42,26 @@ class AutoSceneSwitcher {
    * Enable auto scene switching
    */
   async enable(): Promise<boolean> {
-    if (this.enabled) {
-      return true
+    if (this.enabled) return true
+    if (this.starting) return this.starting
+    this.starting = this.start()
+    try {
+      return await this.starting
+    } finally {
+      this.starting = null
     }
+  }
+
+  private starting: Promise<boolean> | null = null
+
+  private async start(): Promise<boolean> {
 
     // Store bound reference so we can remove it later
-    this.boundHandleAppChange = this.handleAppChange.bind(this)
-    appMonitorService.onAppChange(this.boundHandleAppChange)
-
     const started = await appMonitorService.start()
     
     if (started) {
+      this.boundHandleAppChange = this.handleAppChange.bind(this)
+      appMonitorService.onAppChange(this.boundHandleAppChange)
       this.enabled = true
       console.warn('Auto scene switching enabled')
     }
@@ -54,6 +70,7 @@ class AutoSceneSwitcher {
   }
 
   async disable(): Promise<boolean> {
+    if (this.starting) await this.starting
     if (!this.enabled) {
       return true
     }
@@ -118,6 +135,7 @@ class AutoSceneSwitcher {
    * Handle active app change
    */
   private handleAppChange(app: RunningApp): void {
+    this.focusRevision++
     if (!this.enabled) {
       return
     }
@@ -127,26 +145,15 @@ class AutoSceneSwitcher {
     // normalized identity, not raw equality (DL-025).
     const integration = this.integrationForApp(app)
 
-    if (!integration || !integration.sceneId) {
-      this.stopAgentWatch()
-      return
-    }
-    const appScene = integration.sceneId
-
-    // DL-159: Cursor in front + a Claude scene to jump to → decide once
-    // Claude's state is known (one request), then keep watching while Cursor
-    // stays in front. Everything else switches immediately, as before.
-    if (this.isCursor(app) && this.claudeAware() && this.claudeSceneId?.()) {
+    const appScene = integration?.sceneId ?? ''
+    const terminal = ['terminal', 'iterm2', 'iterm', 'windowsterminal',
+      'powershell', 'pwsh', 'wezterm', 'alacritty'].includes(exeKey(app.exe))
+    if ((terminal || (appScene && this.isCursor(app) && this.claudeAware())) && this.claudeSceneId?.()) {
       this.startAgentWatch(app, appScene)
-      void this.resolveScene(app, appScene).then(sceneId => {
-        if (this.agentApp !== app) return // focus moved on while resolving
-        this.lastEmitted = sceneId
-        this.emitSwitch(sceneId, app)
-      })
       return
     }
     this.stopAgentWatch()
-    this.emitSwitch(appScene, app)
+    if (appScene) this.emitSwitch(appScene, app)
   }
 
   private emitSwitch(sceneId: string, app: RunningApp): void {
@@ -164,46 +171,39 @@ class AutoSceneSwitcher {
     return exeKey(app.exe) === 'cursor'
   }
 
-  /**
-   * True when a Claude CLI session hosted by Cursor is active: working, on a
-   * permission ask, or idle after a prompt (same "waiting" meaning as the
-   * agent alerts, DL-105). Any failure → false (fall back to the Cursor scene).
-   */
-  private async claudeActiveInCursor(): Promise<boolean> {
+  /** A live PID still identifies the CLI before the first hook after a restart. */
+  private async resolveScene(app: RunningApp, appScene: string): Promise<string> {
+    const claude = this.claudeSceneId?.()
+    if (!claude) return appScene
     try {
       const { sessions } = await fetchAgentSessions('claude')
-      return sessions.some(sess =>
-        /cursor/i.test(sess.host ?? '') &&
-        (sess.state === 'working' || sess.state === 'permission' ||
+      const active = sessions.some(sess =>
+        appMatchesExe(app, sess.host) &&
+        ((sess.state == null && sess.pid > 0) || sess.state === 'working' || sess.state === 'permission' ||
           (sess.state === 'ready' && sess.prompted === true)))
+      return active ? claude : appScene
     } catch {
-      return false
+      return this.lastEmitted ?? appScene
     }
-  }
-
-  /** The Claude scene when Claude is live in Cursor, else Cursor's own scene. */
-  private async resolveScene(_app: RunningApp, appScene: string): Promise<string> {
-    const claudeScene = this.claudeSceneId?.() ?? null
-    return claudeScene && await this.claudeActiveInCursor() ? claudeScene : appScene
   }
 
   private startAgentWatch(app: RunningApp, appScene: string): void {
     this.stopAgentWatch()
     this.agentApp = app
-    this.agentTimer = setInterval(() => { void this.pollAgent(app, appScene) }, AGENT_POLL_MS)
-  }
-
-  /** Emit only when Claude appears/disappears, so a manual pick isn't undone. */
-  private async pollAgent(app: RunningApp, appScene: string): Promise<void> {
-    if (!this.enabled || !this.claudeAware()) return this.stopAgentWatch()
-    const sceneId = await this.resolveScene(app, appScene)
-    if (this.agentApp !== app || sceneId === this.lastEmitted) return
-    this.lastEmitted = sceneId
-    this.emitSwitch(sceneId, app)
+    this.lastEmitted = null
+    // Schedule from completion so a slow host scan cannot race the next one.
+    const poll = async () => {
+      const sceneId = await this.resolveScene(app, appScene)
+      if (this.agentApp !== app || !this.enabled) return
+      if (sceneId && sceneId !== this.lastEmitted) this.emitSwitch(sceneId, app)
+      this.lastEmitted = sceneId
+      this.agentTimer = setTimeout(poll, AGENT_POLL_MS)
+    }
+    void poll()
   }
 
   private stopAgentWatch(): void {
-    if (this.agentTimer) clearInterval(this.agentTimer)
+    if (this.agentTimer) clearTimeout(this.agentTimer)
     this.agentTimer = null
     this.agentApp = null
   }
@@ -212,9 +212,9 @@ class AutoSceneSwitcher {
    * Manually check and switch scene based on current app
    */
   async checkAndSwitch(): Promise<void> {
+    const revision = ++this.focusRevision
     const currentApp = await appMonitorService.getCurrentActiveApp()
-    
-    if (currentApp) {
+    if (currentApp && this.focusRevision === revision) {
       this.handleAppChange(currentApp)
     }
   }
@@ -223,9 +223,27 @@ class AutoSceneSwitcher {
    * The enabled, scene-linked integration a foreground app belongs to.
    */
   private integrationForApp(app: RunningApp): AppIntegration | undefined {
-    return this.appIntegrations.find(
-      int => int.enabled && int.sceneId && appMatchesExe(app, int.appExe, int.appName)
-    )
+    const key = exeKey(app.exe)
+    const linked = (exe: string) => this.appIntegrations.find(i => exeKey(i.appExe) === exe && i.sceneId)
+    const direct = this.appIntegrations.find(i => i.sceneId && appMatchesExe(app, i.appExe, i.appName))
+    // Some desktop builds expose both modes through the same host. On
+    // ambiguous windows keep the user's last choice for this profile.
+    if (key === 'chatgpt' || key === 'codex' || app.bundle_id === 'com.openai.codex') {
+      if (app.view_id) {
+        const mode = linked(app.view_id)
+        // Never send a known chat view to a coding scene, or vice versa.
+        return mode?.enabled ? mode : undefined
+      }
+      if (app.bundle_id === 'com.openai.codex' || key === 'chatgpt') {
+        const chat = linked('chatgpt')
+        const code = linked('codex')
+        const last = [chat, code].find(i => i?.enabled && i.sceneId === this.lastDesktopScene)
+        if (last) return last
+        if (!direct && app.bundle_id === 'com.openai.codex' && code?.enabled) return code
+      }
+    }
+    const match = direct ?? (key === 'claude' ? linked('claudecowork') : undefined)
+    return match?.enabled ? match : undefined
   }
 
   /**

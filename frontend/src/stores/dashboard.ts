@@ -1,3 +1,6 @@
+import { setIconMotion } from '@/utils/iconMotion'
+import { linkAppScene } from '@/composables/useAppIntegrations'
+import { setPressMotion } from '@/utils/keyMotion'
 import { defineStore } from 'pinia'
 import { ref, computed } from 'vue'
 import type { Profile, Page, Button, Scene, ActionResult } from '@/types'
@@ -25,36 +28,26 @@ interface ButtonStyleUndoEntry { id: string; style?: Button['style']; layers?: B
 
 /** Mutates one button to carry the given animation / icon loop / effect. */
 export function applyStyleUpdates(button: Button, updates: GlobalButtonStyleUpdates): void {
-  if (updates.animation !== undefined) {
-    button.style = {
-      ...button.style,
-      animation: updates.animation === 'none' ? undefined : (updates.animation as any)
-    }
-    // layers.behaviour takes priority over style.animation in DeckButton's
-    // buttonClasses (`layers?.behaviour ?? style?.animation`), so a button
-    // seeded with a behaviour (e.g. defaultProfile's Volume Down/Previous)
-    // would otherwise silently ignore this global animation choice.
-    if (button.layers?.behaviour) {
-      button.layers = { ...button.layers, behaviour: undefined }
-    }
-  }
-  if (updates.iconLoop !== undefined) {
-    const existingIcon = button.layers?.icon
-    const iconType = existingIcon?.type ?? (button.icon_type as any) ?? 'fontawesome'
-    const iconValue = existingIcon?.value ?? button.icon ?? 'star'
-    button.layers = {
-      ...button.layers,
-      icon: updates.iconLoop === 'none'
-        ? (existingIcon ? { ...existingIcon, loop: undefined } : undefined)
-        : { type: iconType, value: iconValue, loop: updates.iconLoop as any, size: existingIcon?.size }
-    }
-  }
+  if (updates.animation !== undefined) setPressMotion(button, updates.animation)
+  if (updates.iconLoop !== undefined) setIconMotion(button, updates.iconLoop)
   if (updates.effect !== undefined) {
     button.layers = {
       ...button.layers,
       effect: updates.effect === 'none' ? undefined : { type: updates.effect as any, tint: 'brand' }
     }
   }
+}
+
+// Only explicit defaults override presets. Copies, imports and saved profiles
+// never go through this path.
+export function styleNewKey(button: Button, settings: { buttonDefaultAnimation: string; buttonDefaultEffect: string; buttonDefaultIconLoop?: string }) {
+  const { buttonDefaultAnimation: animation, buttonDefaultEffect: effect } = settings
+  applyStyleUpdates(button, {
+    iconLoop: settings.buttonDefaultIconLoop === 'none' ? undefined : settings.buttonDefaultIconLoop,
+    animation: animation && animation !== 'none' ? animation : undefined,
+    effect: effect && effect !== 'none' ? effect : undefined
+  })
+  return button
 }
 
 /** Every button in a profile: all scene pages plus the docked sidebar. */
@@ -152,6 +145,13 @@ export const useDashboardStore = defineStore('dashboard', () => {
       if (!fresh) return scene
       return { ...scene, pages: fresh.pages, icon: fresh.icon, color: fresh.color }
     })
+
+    // Preserve scene ids, layouts, integration links and custom names.
+    for (const scene of migratedProfile.scenes) {
+      if (scene.name === 'Cursor' && (!scene.appId || scene.appId === 'cursor')) {
+        scene.name = 'Grok Build'
+      }
+    }
 
     // DL-079: backfill factory scenes this profile never received — profiles
     // predating a seed never got it (only Media rides the isDefault rule).
@@ -373,7 +373,12 @@ export const useDashboardStore = defineStore('dashboard', () => {
       }
     }
     
+    // App picks, gallery templates and imported app scenes share this path.
+    // A free-form scene has no app identity and leaves switching alone.
+    const exe = scene.triggeredByApp || scene.appId
+    if (exe) scene.triggeredByApp = exe
     currentProfile.value.scenes.push(scene)
+    if (exe) linkAppScene(exe, scene.name, scene.id)
     addToHistory()
     // Auto-save profile after adding scene
     saveProfile()

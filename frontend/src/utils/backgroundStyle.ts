@@ -64,7 +64,7 @@ export function backgroundStyleFor(
     return { backgroundImage: `url(${scene.image})`, ...COVER }
   }
 
-  if (isImageBackground(background)) {
+  if (!scene?.preset && isImageBackground(background)) {
     return { backgroundImage: `url(${background})`, ...COVER }
   }
 

@@ -1,5 +1,5 @@
 <template>
-  <div class="settings-app">
+  <div class="settings-app" :data-section="section" :data-page="page">
     <aside class="nav">
       <div class="nav-brand">
         <span class="nav-name">VDock</span>
@@ -63,6 +63,7 @@
     <main ref="mainEl" class="main">
       <UpdateBanner />
       <header class="topbar">
+        <span class="section-symbol" aria-hidden="true"><FontAwesomeIcon :icon="activeSection.icon" /></span>
         <div class="topbar-text">
           <p class="crumb">{{ topbarMeta.crumb }}</p>
           <h1>{{ topbarMeta.title }}</h1>
@@ -79,22 +80,22 @@
           </button>
           <template v-if="isButtonsPage">
             <span class="topbar-divider" aria-hidden="true"></span>
-            <span v-if="buttonPageDirty" class="draft-chip"><span class="draft-dot" aria-hidden="true"></span>Draft not applied</span>
+            <span v-if="buttonPageDirty" class="draft-chip"><span class="draft-dot" aria-hidden="true"></span>Unsaved</span>
             <button
               type="button"
-              class="btn sm"
+              class="btn primary sm"
               data-testid="apply-defaults-btn"
               title="Save this look as the default for new keys. Existing keys are not changed."
               :disabled="applyingButtonBehaviour || !buttonPageDirty"
               @click="applyButtonDefaults"
             >
-              <FontAwesomeIcon :icon="['fas', 'check']" /> Apply
+              <FontAwesomeIcon :icon="['fas', 'check']" /> Set default
             </button>
             <button
               type="button"
-              class="btn primary sm"
+              class="btn sm"
               data-testid="apply-all-topbar-btn"
-              title="Save and rewrite the look of every existing key"
+              title="Save as the default and update every existing key across all scenes and the docked sidebar"
               :disabled="applyingButtonBehaviour"
               @click="applyButtonBehaviourToAll"
             >
@@ -179,7 +180,7 @@ import { onMounted, computed, ref, watch, type Component } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
 import { useSettingsStore, SETTINGS_DEFAULTS } from '@/stores/settings'
 import { useProfilesStore } from '@/stores/profiles'
-import { LAST_PROFILE_STORAGE_KEY, useDashboardStore } from '@/stores/dashboard'
+import { LAST_PROFILE_STORAGE_KEY, useDashboardStore, styleNewKey } from '@/stores/dashboard'
 import { useNotificationsStore } from '@/stores/notifications'
 import { useServerConfig } from '@/composables/useServerConfig'
 import { useSettingsNavigation } from '@/composables/useSettingsNavigation'
@@ -314,22 +315,6 @@ const buttonPageDirty = computed(() =>
   previewEffect.value !== settingsStore.buttonDefaultEffect
 )
 
-// Warn once per draft episode — the rewrite cost is the one fact the
-// draft chip can't carry; a toast surfaces it at the moment it matters
-// instead of as permanent page chrome (DL-095 follow-up).
-let draftToastShown = false
-watch(buttonPageDirty, (dirty) => {
-  if (dirty && !draftToastShown) {
-    draftToastShown = true
-    notificationsStore.warning(
-      'Draft changes',
-      'Motion and key design stay drafts until you Apply (new keys only) or Apply to all keys (rewrites every existing key, including per-key customisation).',
-      { duration: 7000, important: true }
-    )
-  } else if (!dirty) {
-    draftToastShown = false
-  }
-})
 // The draft starts from the store before the server settings have loaded, so a
 // late load must carry an untouched draft along — otherwise the page opens on
 // the factory look with a false "Draft not applied" and Apply-to-all would push it.
@@ -414,7 +399,7 @@ function resetAppearanceSection() {
 
 const applyingButtonBehaviour = ref(false)
 
-// "Apply" — commits the draft as the default for NEW keys only and refreshes
+// "Set default" commits the draft as the default for NEW keys only and refreshes
 // the deck; existing keys keep their look (that is "Apply to all keys").
 async function applyButtonDefaults() {
   settingsStore.buttonDefaultAnimation = previewAnimation.value
@@ -424,11 +409,7 @@ async function applyButtonDefaults() {
 }
 let defaultsBeforeApply: { animation: string; iconLoop: string; effect: string } | null = null
 
-// "Save & Apply to all keys" — commits the draft (preview refs) as the
-// persisted defaults AND rewrites every existing key (DL-031 follow-up:
-// the draft-only path looked identical to a real apply, so picks
-// never reached the deck). The dirty-watch toast states the per-key
-// customisation cost.
+// The bulk action also saves defaults for new keys.
 async function applyButtonBehaviourToAll() {
   applyingButtonBehaviour.value = true
   try {
@@ -561,7 +542,6 @@ const panelBindings = computed<Record<string, Record<string, unknown>>>(() => ({
     effect: previewEffect.value,
     'onUpdate:effect': (v: string) => { previewEffect.value = v },
     busy: applyingButtonBehaviour.value,
-    'onApply-all': applyButtonBehaviourToAll,
     'onUndo-all': undoApplyToAllKeys,
     'onReset-all': resetAllKeysToDefault,
   },
@@ -579,7 +559,7 @@ async function addButtonToAppScene(build: () => Button, label: string) {
   const scene = await ensureSceneForApp(app.exe, app.name)
   if (!scene) { notificationsStore.error('No profile', 'No profile loaded.'); return }
   loadAppIntegrations()
-  if (!placeButton(scene.pages[0], build())) {
+  if (!placeButton(scene.pages[0], styleNewKey(build(), settingsStore))) {
     notificationsStore.error('Scene full', 'No empty slots available in the scene')
     return
   }

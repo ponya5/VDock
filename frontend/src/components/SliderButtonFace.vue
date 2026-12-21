@@ -1,7 +1,7 @@
 <template>
   <div
     class="slider-face"
-    :class="{ compact }"
+    :class="{ compact, dragging }"
     :style="faceStyle"
     @wheel.prevent="onWheel"
   >
@@ -26,8 +26,21 @@
       @keydown.up.prevent="nudge(step)"
     >
       <div class="slider-fill" :style="{ width: `${fillPct}%` }" />
-      <div class="slider-thumb" :style="{ left: `${fillPct}%` }" />
+      <div class="slider-thumb" :style="{ '--level': `${fillPct}%` }" />
     </div>
+    <!-- Small cells use the native picker so presets never cover the drag band. -->
+    <select
+      v-if="showPresets"
+      class="slider-choices"
+      :disabled="dashboardStore.isEditMode || !button.enabled"
+      :aria-label="(button.label || 'Slider') + ' presets'"
+      @pointerdown.stop
+      @click.stop
+      @change="choosePreset"
+    >
+      <option value="" disabled selected>•••</option>
+      <option v-for="preset in presets" :key="preset.value" :value="preset.value">{{ preset.label }}%</option>
+    </select>
     <div v-if="showPresets" class="slider-presets">
       <button
         v-for="preset in presets"
@@ -35,6 +48,8 @@
         type="button"
         class="slider-preset"
         :class="{ active: preset.isActive }"
+        :aria-label="preset.label + '%'"
+        :disabled="dashboardStore.isEditMode || !button.enabled"
         @pointerdown.stop
         @click="applyPreset(preset.value)"
       >
@@ -108,7 +123,6 @@ const faceStyle = computed(() => {
   const trackScale = Math.min(faceScale.value, 1.5)
   return {
     '--slider-text': `${Math.max(10, Math.round(base * faceScale.value))}px`,
-    '--slider-track-h': `${Math.round(28 * trackScale)}px`,
     '--slider-thumb': `${Math.round(24 * trackScale)}px`
   }
 })
@@ -142,6 +156,12 @@ const presets = computed(() => {
     }
   })
 })
+
+function choosePreset(event: Event) {
+  const select = event.target as HTMLSelectElement
+  applyPreset(Number(select.value))
+  select.selectedIndex = 0
+}
 
 function applyPreset(presetValue: number) {
   apply(presetValue, true)
@@ -231,6 +251,7 @@ function onPointerUp(e: PointerEvent) {
 }
 
 function nudge(delta: number) {
+  if (!props.button.enabled || dashboardStore.isEditMode) return
   apply(value.value + delta, true)
 }
 
@@ -301,9 +322,11 @@ onUnmounted(() => {
 .slider-face {
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: 2px;
   width: 100%;
-  padding: 4px 8px;
+  padding: 2px 10px;
+  box-sizing: border-box;
+  --rail-color: var(--slider-accent, #cce2a8);
 }
 .slider-head {
   display: flex;
@@ -335,33 +358,48 @@ onUnmounted(() => {
 }
 .slider-track {
   position: relative;
-  height: var(--slider-track-h, 28px); /* touch: the whole band is grabbable, not just the thumb */
-  border-radius: 999px;
-  background: rgba(255, 255, 255, 0.12);
-  border: 1px solid rgba(255, 255, 255, 0.14);
-  touch-action: none; /* drag must not scroll/pinch the page */
+  height: 48px;
+  margin: 0 5px;
   cursor: pointer;
-  outline-offset: 2px;
+  touch-action: none; /* drag must not scroll/pinch the page */
+  outline-offset: -2px;
+}
+.slider-track::before,
+.slider-fill {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: calc(50% - 4px);
+  height: 8px;
+  border-radius: 999px;
+}
+.slider-track::before {
+  right: 0;
+  background: #0c1419a6;
+  box-shadow: inset 0 1px 2px #0006, 0 1px #ffffff40;
 }
 .slider-fill {
-  position: absolute;
-  inset: 0 auto 0 0;
   border-radius: 999px;
-  background: linear-gradient(90deg, var(--color-primary, #5b8cff), #8ab4ff);
+  background: linear-gradient(90deg, color-mix(in srgb, var(--rail-color) 65%, #426e68), var(--rail-color));
   transition: none; /* follows the finger — laggy transitions feel broken */
 }
 .slider-thumb {
   position: absolute;
   top: 50%;
   transform: translate(-50%, -50%);
-  width: var(--slider-thumb, 24px);
-  height: var(--slider-thumb, 24px);
-  border-radius: 50%;
-  background: #fff;
-  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.5);
+  left: var(--level);
+  width: min(28px, var(--slider-thumb));
+  height: min(36px, calc(var(--slider-thumb) + 6px));
+  border-radius: 7px;
+  background: linear-gradient(90deg, #c5d1c6, #f5f8ec 45%, #b4c4b6);
+  box-shadow: 0 0 0 1px #213429, 0 2px 4px #0007;
 }
-.compact .slider-track { height: calc(var(--slider-track-h, 28px) * 0.78); }
-.compact .slider-thumb { width: calc(var(--slider-thumb, 24px) * 0.75); height: calc(var(--slider-thumb, 24px) * 0.75); }
+.dragging .slider-thumb {
+  box-shadow: 0 0 0 3px #92cfb470, 0 3px 7px #0006;
+}
+.slider-choices {
+  display: none;
+}
 
 .slider-presets {
   display: flex;
@@ -370,12 +408,12 @@ onUnmounted(() => {
 .slider-preset {
   flex: 1;
   min-width: 0;
-  height: 20px;
+  height: 44px;
   border: 1px solid rgba(255, 255, 255, 0.14);
   border-radius: 6px;
   background: rgba(255, 255, 255, 0.08);
   color: inherit;
-  font-size: calc(var(--slider-text, 13px) * 0.62);
+  font-size: clamp(12px, 4cqw, 15px);
   font-weight: 600;
   font-variant-numeric: tabular-nums;
   line-height: 1;
@@ -392,13 +430,55 @@ onUnmounted(() => {
   background: var(--color-primary, #5b8cff);
   border-color: transparent;
 }
-.compact .slider-preset { height: 16px; font-size: calc(var(--slider-text, 13px) * 0.55); }
-
-/* DL-147: phones get a >=44 px tap area without growing the chip. */
-html:is(.device-phone, .device-tablet) .slider-preset { position: relative; }
-html:is(.device-phone, .device-tablet) .slider-preset::before {
-  content: '';
-  position: absolute;
-  inset: -14px -2px;
+/* The containing deck key already measures its content box. */
+@container (max-height: 132px) or (max-width: 260px) {
+  .slider-face {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    column-gap: 10px;
+    padding: 0 6px;
+  }
+  .slider-head { grid-column: 1; gap: 4px; }
+  .slider-label, .slider-value { font-size: clamp(13px, 5cqw, 16px); }
+  .slider-track { grid-column: 1; }
+  .slider-presets { display: none; }
+  .slider-choices {
+    display: block;
+    grid-column: 2;
+    grid-row: 1 / span 2;
+    width: 44px;
+    height: 44px;
+    padding: 0;
+    appearance: none;
+    text-align: center;
+    border: 1px solid #ffffff42;
+    border-radius: 10px;
+    color: inherit;
+    background: #71878830;
+    font-size: 1rem;
+    cursor: pointer;
+  }
+}
+@container (max-height: 72px) {
+  .slider-face { row-gap: 0; }
+  .slider-head { position: absolute; left: 12px; right: 58px; top: 1px; pointer-events: none; }
+  .slider-label, .slider-value, .slider-icon { font-size: clamp(11px, 18cqh, 13px); }
+  .slider-track { margin-top: 10px; }
+}
+@container (max-width: 136px) {
+  .slider-label, .slider-icon { display: none; }
+  .slider-face { column-gap: 4px; padding: 0; }
+  .slider-track { margin-inline: 0; }
+  .slider-head { justify-content: center; }
+  .slider-thumb {
+    width: 16px;
+    left: clamp(8px, var(--level), 100% - 8px);
+  }
+}
+/* A tall one-cell slider has more room below the rail than alongside it. */
+@container (max-width: 136px) and (min-height: 120px) {
+  .slider-face { display: flex; align-items: stretch; padding: 0 6px; }
+  .slider-choices { width: 100%; }
 }
 </style>

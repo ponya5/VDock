@@ -299,7 +299,7 @@ function createCursorScene(ts: number = Date.now()): Scene {
       style: { backgroundColor: brand, textColor: '#ffffff', iconSize: 32 },
       layers: { effect: { type: 'glow', tint: 'brand' } },
       action: { type: 'cursor_new_chat', config: {} },
-      tooltip: 'Open a new Cursor agent chat, input focused',
+      tooltip: 'Open a new Grok Build agent chat, input focused',
       position: { row: 0, col: 0 }
     }),
     makeButton({
@@ -346,7 +346,7 @@ function createCursorScene(ts: number = Date.now()): Scene {
       position: { row: 1, col: 1 }
     })
   ]
-  return seedScene(ts, 'cursor', 'Cursor', 'i-cursor', brand, buttons, { rows: 2, cols: 4 }, 'cursor')
+  return seedScene(ts, 'cursor', 'Grok Build', 'i-cursor', brand, buttons, { rows: 2, cols: 4 }, 'cursor')
 }
 
 /**
@@ -359,6 +359,7 @@ function createCursorScene(ts: number = Date.now()): Scene {
  */
 const FACTORY_IDE_SCENE_BUILDERS: Record<string, (ts?: number) => Scene> = {
   'Claude Code': createClaudeCodeScene,
+  'Grok Build': createCursorScene,
   Cursor: createCursorScene
 }
 

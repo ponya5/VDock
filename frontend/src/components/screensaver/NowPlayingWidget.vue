@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { computed, onUnmounted, ref, watch } from 'vue'
+import NowPlayingProgress from '@/components/NowPlayingProgress.vue'
+import { computed, ref, watch } from 'vue'
 import { FontAwesomeIcon } from '@fortawesome/vue-fontawesome'
 import {
   nowPlayingIcon,
@@ -16,24 +17,6 @@ const { track, playing, available, artUrl } = useNowPlaying()
 const artFailed = ref(false)
 watch(artUrl, () => { artFailed.value = false })
 const showArt = computed(() => Boolean(artUrl.value) && !artFailed.value)
-
-// The socket only emits on change, so between payloads the bar advances at
-// 1 Hz from the last reported position and re-anchors on the next emit.
-const displayPosition = ref(0)
-watch(track, (t) => { displayPosition.value = t?.position_s ?? 0 }, { immediate: true })
-
-const tick = window.setInterval(() => {
-  const t = track.value
-  if (!t?.playing || !t.duration_s) return
-  displayPosition.value = Math.min(displayPosition.value + 1, t.duration_s)
-}, 1000)
-onUnmounted(() => window.clearInterval(tick))
-
-const showProgress = computed(() => Boolean(track.value?.duration_s))
-const progressPct = computed(() => {
-  const duration = track.value?.duration_s ?? 0
-  return duration > 0 ? Math.min(100, (displayPosition.value / duration) * 100) : 0
-})
 
 // Site-aware tag: "YouTube" beats "chrome.exe" when the backend has
 // attributed the browser session to a site.
@@ -70,12 +53,9 @@ const emptyText = computed(() => {
         <div class="np-title" :title="track.title">{{ track.title }}</div>
         <div class="np-artist">{{ track.artist || 'Unknown artist' }}</div>
         <span v-if="sourceTag" class="np-source">{{ sourceTag }}</span>
-        <div v-if="showProgress" class="np-progress" role="presentation">
-          <div class="np-progress-fill" :style="{ width: `${progressPct}%` }"></div>
-        </div>
       </div>
     </div>
-
+    <NowPlayingProgress v-if="track" :track="track" :disabled="layoutEdit" />
     <div v-else class="np-empty">
       <FontAwesomeIcon :icon="['fas', 'music']" class="np-empty-icon" />
       <span>{{ emptyText }}</span>
@@ -213,21 +193,7 @@ const emptyText = computed(() => {
   color: rgba(255, 255, 255, 0.5);
 }
 
-.np-progress {
-  align-self: stretch;
-  margin-top: 6px;
-  height: 3px;
-  border-radius: 2px;
-  background: rgba(255, 255, 255, 0.14);
-  overflow: hidden;
-}
-
-.np-progress-fill {
-  height: 100%;
-  border-radius: 2px;
-  background: var(--ss-accent, #f2b040);
-  transition: width 1s linear;
-}
+.np-progress { margin-top: -10px; }
 
 .np-empty {
   display: flex;

@@ -30,6 +30,8 @@
       <span v-if="glowStyle === 'sonar'"></span>
       <span v-if="glowStyle === 'sonar'"></span>
     </div>
+  </Teleport>
+  <Teleport :to="alertSlot || 'body'">
     <!-- Snooze lives on the frame itself: one tap silences every waiting
          surface (frame, pill ring, session chips) until the agent records a
          fresh `ready` event — it keys off the entry ts, not a timer. -->
@@ -46,6 +48,7 @@
 </template>
 
 <script setup lang="ts">
+import { useMobileChromeRail } from '@/composables/useMobileChromeRail'
 import { computed, onMounted, onUnmounted, watch } from 'vue'
 import { FontAwesomeIcon } from '@fortawesome/vue-fontawesome'
 import { useDashboardStore } from '@/stores/dashboard'
@@ -68,6 +71,7 @@ import { loadProfileMaps } from '@/services/appDetection'
 
 const dashboardStore = useDashboardStore()
 const settingsStore = useSettingsStore()
+const { alertSlot } = useMobileChromeRail()
 const appIntegrations = useAppIntegrations()
 
 // Idempotent — the rails wire the same feed, but the glow must not depend

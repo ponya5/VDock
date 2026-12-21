@@ -1,6 +1,4 @@
 import { test, expect, vi } from 'vitest'
-import { readFileSync } from 'node:fs'
-import { resolve } from 'node:path'
 import { setActivePinia, createPinia } from 'pinia'
 import { useDashboardStore } from '../stores/dashboard'
 import type { Profile } from '@/types'
@@ -45,10 +43,4 @@ test('moveScene is a no-op at the ends', () => {
   const { store, ids } = setup()
   store.moveScene('a', -1)
   expect(ids()).toEqual(['a', 'b', 'c'])
-})
-
-test('mobile rail collapses inactive scene names when there are more than 3 (DL-027)', () => {
-  const src = readFileSync(resolve(__dirname, '../components/MobileDeckChrome.vue'), 'utf-8')
-  expect(src).toContain('props.scenes.length > 3')
-  expect(src).toContain('!compactRail || i === currentSceneIndex')
 })

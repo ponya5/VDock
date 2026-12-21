@@ -275,31 +275,31 @@
 
 .settings-app:not(.settings-isolate *) {
   /* surfaces */
-  --bg: #0a111f;
-  --bg-sunken: #070d18;
-  --panel: #111c2f;
-  --panel-2: #16233a;
-  --field: #0d1728;
-  --line: #1f2f4a;
-  --line-soft: #172540;
+  --bg: #0d1018;
+  --bg-sunken: #0a0d14;
+  --panel: #161b27;
+  --panel-2: #202737;
+  --field: #101521;
+  --line: #313b50;
+  --line-soft: #262e40;
   /* ink */
   --text: #e9eff8;
-  --text-2: #9fb0c9;
-  --text-3: #7286a4;
+  --text-2: #b5c0d6;
+  --text-3: #929fba;
   /* accents */
-  --accent: #4a8cff;
-  --accent-2: #2f6fe0;
+  --accent: #a5baff;
+  --accent-2: #4e5eab;
   --accent-ghost: rgba(74, 140, 255, 0.14);
   --ok: #3ddc97;
   --warn: #f5b547;
   --danger: #ff7a7a;
   /* geometry */
-  --r-lg: 14px;
+  --r-lg: 18px;
   --r-md: 10px;
   --r-sm: 8px;
-  --nav-w: 240px;
+  --nav-w: clamp(222px, 17vw, 264px);
   --rail-w: 320px;
-  --gutter: 24px;
+  --gutter: clamp(20px, 2.1vw, 38px);
   --mono: ui-monospace, "Cascadia Mono", "JetBrains Mono", Consolas, monospace;
   /* type scale — em units ride the clamp() base below */
   --fs-xs: 0.79em;
@@ -1244,3 +1244,196 @@
   100% { box-shadow: 0 0 0 0 transparent; }
 }
 @media (prefers-reduced-motion: reduce) { .nav-flash { animation-duration: 0.01s; outline: 3px solid var(--accent, #4f8cff); } }
+
+/* Shared appearance for the main Settings routes. */
+.settings-app {
+  --mint: #87ebd3;
+  --soft-light: linear-gradient(125deg, #ffffff08, transparent 60%);
+}
+.settings-app .nav-brand { gap: 12px; }
+.settings-app .nav-mark { order: -1; width: 36px; height: 36px; border-radius: 12px; overflow: hidden; }
+.settings-app .nav-name { font-size: 1.26rem; font-weight: 720; letter-spacing: -.025em; text-transform: none; }
+.settings-app .nav-rail-item { min-height: 44px; font-size: 1em; }
+.settings-app .nav-item[aria-current="page"] {
+  background: linear-gradient(110deg, #303b5d, #20283e);
+  box-shadow: inset 0 0 0 1px #aabaff29; color: #f0f4ff;
+}
+.settings-app .nav-item[aria-current="page"] > svg { color: var(--mint); }
+.settings-app .topbar {
+  align-items: center;
+  background: radial-gradient(ellipse 75% 180% at 0 0, #242e49, transparent), var(--bg);
+}
+.settings-app .section-symbol {
+  flex: none; display: grid; place-items: center; width: 48px; height: 48px;
+  background: linear-gradient(145deg, #3d4c70, #263048);
+  border: 1px solid #a9bbff38; border-radius: 15px; box-shadow: inset 0 1px #ffffff19;
+  font-size: 1.25rem; color: #bdcdff;
+}
+.settings-app .topbar h1 { font-size: clamp(1.45rem, 2vw, 2rem); letter-spacing: -.035em; line-height: 1.2; }
+.settings-app .topbar .crumb { color: #9baeda; }
+.settings-app .topbar-actions { flex-shrink: 1; min-width: 0; }
+.settings-app .subtab-bar { padding-block: 6px; gap: 6px; }
+.settings-app .subtab { font-size: .97em; min-height: 38px; }
+.settings-app .subtab[aria-selected="true"] {
+  background: #a6baff18; box-shadow: inset 0 -2px #a6baff;
+  color: #d5e0ff; border-radius: 9px 9px 3px 3px;
+}
+.settings-app .panel, .settings-app .preview {
+  background: var(--soft-light),var(--panel);
+  border-color: #303949; box-shadow: 0 6px 22px #03061222, inset 0 1px #ffffff04;
+}
+.settings-app .panel-head h2 {
+  font-size: 1.1em; font-weight: 650; text-transform: none; letter-spacing: -.01em; white-space: normal;
+}
+.settings-app .panel-head .hint { color: var(--text-3); }
+.settings-app .preview-head { letter-spacing: .06em; color: #c2cff6; }
+.settings-app .motion-title { display: flex; align-items: center; gap: 10px; width: 100%; }
+.settings-app .motion-title .label { flex: 1; }
+.settings-app .btn.primary:not(.settings-isolate *) {
+  background: linear-gradient(155deg, #beccff, #a3b5fa);
+  color: #16203a; border-color: #cad6ff; text-shadow: none; box-shadow: inset 0 1px #ffffff55;
+}
+.settings-app .btn.primary:not(.settings-isolate *):hover:not(:disabled) { color: #0d162d; background: #d2ddff; }
+.settings-app .switch input:checked + .track:not(.settings-isolate *) { background: var(--mint); border-color: #a2f5e4; }
+.settings-app .switch input:checked + .track:not(.settings-isolate *)::after { background: #153738; }
+.settings-app .draft-chip { animation: draft-arrive 200ms ease-out; }
+@keyframes draft-arrive { from { opacity: 0; translate: 0 -4px; } }
+.settings-app .appearance-links {
+  display: grid; gap: 14px; grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+.appearance-links button {
+  padding: 0; min-width: 0; overflow: hidden; border: 1px solid #333c51;
+  border-radius: var(--r-lg); background: #171e2d; cursor: pointer; color: var(--text);
+  transition: border-color 180ms, background-color 180ms;
+}
+.appearance-links button:hover { border-color: var(--accent); background-color: #222c40; }
+.appearance-links .shortcut-caption {
+  display: flex; justify-content: space-between; align-items: center; gap: 4px;
+  font-size: .94rem; font-weight: 600; padding: 12px 14px; text-align: left;
+}
+.shortcut-caption svg { color: #b3c5e9; font-size: .75em; }
+.setting-art {
+  display: flex; align-items: center; justify-content: center;
+  height: clamp(78px, 10vh, 130px); overflow: hidden; position: relative;
+  background: radial-gradient(ellipse at 45% 120%, #34446a, transparent), #141927;
+}
+.setting-art > span { transition: scale 240ms ease; }
+.appearance-links button:hover .setting-art > span { scale: 1.08; }
+.appearance-links button:active .setting-art > span { scale: .96; }
+.setting-art .mini-tile {
+  width: 46px; height: 46px; display: grid; place-items: center; border-radius: 13px;
+  rotate: -12deg; color: #baf4e7; font-size: 1.08rem;
+}
+.setting-art .mini-tile + .mini-tile { rotate: 12deg; margin: 9px 0 0 -6px; color: #efd7ff; }
+.mini-layout { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; width: 80px; height: 52px; }
+.mini-layout i { border-radius: 6px; background: #7a8bcd66; border: 1px solid #c1d1f9a1; }
+.mini-layout i:nth-child(4) { grid-column: span 2; background: #84decb; }
+.preview-background .setting-art {
+  background: radial-gradient(ellipse at 6% 130%, #2accdb, transparent 56%),
+    radial-gradient(ellipse at 100% -30%, #ed91a5, transparent 66%),
+    repeating-radial-gradient(ellipse at 105% 175%, transparent 0 8%, #dacaff88 8.4% 8.7%, transparent 9% 12%),
+    linear-gradient(154deg, #111635 6%, #6b60c0, #20204e);
+  background-size: 124% 124%; transition: background-position 660ms ease;
+}
+.preview-background:hover .setting-art { background-position: 100% 80%; }
+.mini-meter { display: flex; align-items: center; gap: 4px; height: 65%; }
+.mini-meter i { width: 4px; border-radius: 6px; background: linear-gradient(#89f3d8,#92a4ff); }
+.preview-screensaver:hover .mini-meter i { animation: meter-preview 520ms ease-in-out 2; }
+.preview-screensaver:hover .mini-meter i:nth-child(even) { animation-delay: 150ms; }
+@keyframes meter-preview { 50% { scale: 1 .36; } }
+@media (max-width: 1180px) {
+  .settings-app .section-symbol { display: none; }
+  .settings-app .topbar { gap: 8px; }
+  .settings-app .topbar-actions { gap: 5px; }
+}
+@media (max-width: 880px) {
+  .settings-app { --gutter: 14px; }
+  .settings-app .nav { padding-inline: max(12px,env(safe-area-inset-left)) max(12px,env(safe-area-inset-right)); }
+  .settings-app .topbar { padding-block: 12px; }
+  .settings-app .topbar-actions { margin: 0; }
+  .settings-app .appearance-links { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+  .settings-app .content, .settings-app .col, .settings-app .row-control, .settings-app .panel, .settings-app .rail { min-width: 0; max-width: 100%; }
+  .settings-app .row-control { flex-wrap: wrap; }
+  .settings-app .row-control > :is(select,input,div) { max-width: 100%; }
+  .settings-app .topbar-divider { display: none; }
+  .settings-app .subtab { min-height: 44px; }
+  .settings-app .panel-head h2 { font-size: 1rem; }
+  .settings-app .shortcut-caption { padding: 10px; font-size: .85rem; }
+}
+@media (max-height: 480px) {
+  .settings-app .nav { position: static; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .settings-app .appearance-links .setting-art > span { scale: 1; }
+  .settings-app .preview-screensaver:hover .mini-meter i { animation: none; }
+}
+
+.settings-app .grid-steppers { flex-wrap: wrap; justify-content: center; max-width: 100%; }
+.settings-app .seg { flex-wrap: wrap; min-width: 0; max-width: 100%; }
+.settings-app .seg label { min-height: 38px; }
+.settings-app .slider { min-width: 0; }
+.settings-app .slider input[type="range"] { min-width: 48px; }
+@media (max-width: 1100px) {
+  .settings-app #touch .seg { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); }
+  .settings-app #touch .seg label {
+    justify-content: center; min-height: 44px; padding: 5px 7px; flex-wrap: wrap; white-space: normal;
+    text-align: center; gap: 3px;
+  }
+}
+@media (max-width: 880px) {
+  .settings-app .main > .topbar { flex-wrap: nowrap; align-items: center; }
+  .settings-app .main > .topbar .topbar-actions { flex: 0 1 auto; margin-left: auto; }
+  .settings-app .topbar .btn.sm { padding-inline: 9px; }
+  .settings-app .nav .nav-scroll .nav-item { min-height: 44px; }
+  .settings-app .main .content { padding-inline: 12px; }
+  .settings-app .seg label { min-height: 44px; }
+  .settings-app .panel .row-control { min-width: 0; gap: 6px; }
+  .settings-app .preview .grid-steppers { gap: 6px; }
+  .settings-app .row-control .seg { max-width: 100%; }
+}
+@media (max-width: 640px) {
+  .settings-app[data-section=appearance] .main > .topbar { display: grid; grid-template-columns: minmax(0,1fr) auto; padding: 8px 12px; }
+  .settings-app[data-section=appearance] .topbar-text { grid-column: 1 / -2; }
+  .settings-app[data-section=appearance] .topbar-actions { display: contents; }
+  .settings-app[data-section=appearance] .topbar-actions > :last-child { grid-row: 1; grid-column: -2; justify-self: end; }
+  .settings-app[data-section=appearance] .topbar-actions > :first-child { grid-row: 2; grid-column: 1; justify-self: start; }
+  .settings-app[data-section=appearance] .panel-head > .hint { order: 1; flex-basis: 100%; }
+  .settings-app[data-section=appearance] .panel-head > h2 { white-space: normal; }
+  .settings-app[data-section=appearance][data-page=buttons] .main > .topbar { grid-template-columns: minmax(0,1fr) auto auto; }
+  .settings-app[data-page=buttons] .topbar-actions > button:not(:last-child) svg { display: none; }
+  .settings-app[data-page=buttons] .topbar-actions > button { padding-inline: 7px; white-space: normal; }
+  .settings-app[data-page=buttons] .draft-chip { display: none; }
+  .settings-app[data-page=buttons] .topbar-actions [data-testid="apply-defaults-btn"] { grid-column: 2; grid-row: 2; }
+  .settings-app[data-page=buttons] .topbar-actions [data-testid="apply-all-topbar-btn"] { grid-column: 3; grid-row: 2; }
+  .settings-app :is(#touch, #design) { scroll-margin-top: 118px; }
+  .settings-app #touch .seg { width: 100%; }
+  .settings-app .panel .row { padding-inline: 0; }
+  .settings-app .panel .panel-body { padding-inline: 13px; }
+  .settings-app .panel .row-control .slider { gap: 6px; }
+  .settings-app .apply-review li { flex-wrap: wrap; }
+  .settings-app .rail .grid-steppers { flex-direction: column; }
+  .settings-app .panel .row .btn { white-space: normal; }
+}
+
+/* Keep the draft on screen while either picker scrolls beneath it. */
+.settings-app .draft-preview .preview-stage { padding: 12px; min-height: 130px; }
+.settings-app .draft-preview .live-key { padding: 8px; background: #0d1526dc; border-radius: 14px; }
+@media (max-width: 1180px) {
+  .settings-app .main .key-rail { display: contents; }
+  .settings-app .key-rail .draft-preview {
+    position: sticky; top: 0; z-index: 5; grid-row: 1;
+    --sample-h: 78px; --sample-w: 90px;
+    box-shadow: 0 5px 18px #050d2044;
+  }
+  .settings-app .draft-preview :is(.preview-head, .preview-foot) { display: none; }
+  .settings-app .draft-preview .preview-stage { padding: 5px; min-height: 0; }
+  .settings-app .draft-preview .live-key { padding: 4px; }
+  .settings-app[data-page=buttons] .col :is(button, select, input) { scroll-margin-top: 112px; }
+}
+@media (max-width: 880px) and (min-height: 481px) {
+  .settings-app .key-rail .draft-preview { top: 112px; }
+  .settings-app[data-page=buttons] .col :is(button, select, input) { scroll-margin-top: 224px; }
+}
+@media (max-height: 480px) {
+  .settings-app .key-rail .draft-preview { --sample-h: 58px; --sample-w: 78px; }
+}

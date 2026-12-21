@@ -28,11 +28,11 @@
         </div>
         <div v-if="autoSwitchingEnabled" class="row">
           <div class="row-text">
-            <span class="label">Claude in Grok Build → Claude scene</span>
-            <p>While Claude Code is running in Grok Build's terminal (working, asking permission, or waiting for you), show the Claude scene instead of the Grok Build scene. Back to Grok Build when the session ends.</p>
+            <span class="label">Claude Code in Grok Build</span>
+            <p>Show the Claude Code scene while Claude is active in Grok Build’s terminal. Return to Grok Build when the session ends.</p>
           </div>
           <div class="row-control">
-            <label class="switch"><span class="sr-only">Claude in Grok Build shows the Claude scene</span><input type="checkbox" :checked="settingsStore.autoSceneClaudeInCursor" @change="settingsStore.autoSceneClaudeInCursor = !settingsStore.autoSceneClaudeInCursor" /><span class="track"></span></label>
+            <label class="switch"><span class="sr-only">Show the Claude Code scene while using Claude in Grok Build</span><input type="checkbox" :checked="settingsStore.autoSceneClaudeInCursor" @change="settingsStore.autoSceneClaudeInCursor = !settingsStore.autoSceneClaudeInCursor" /><span class="track"></span></label>
           </div>
         </div>
         <div v-if="autoSwitchingEnabled" class="row row-status-row">
@@ -138,6 +138,7 @@
 
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
+import { exeKey } from '@/utils/appExe'
 import { useSettingsStore } from '@/stores/settings'
 import { useDashboardStore } from '@/stores/dashboard'
 import { useNotificationsStore } from '@/stores/notifications'
@@ -145,7 +146,7 @@ import apiClient from '@/api/client'
 import { autoSceneSwitcher } from '@/services/autoSceneSwitcher'
 import { fetchAppProfiles, type AppProfileDto } from '@/api/appProfiles'
 import type { RunningApp, Scene } from '@/types'
-import { useAppIntegrations, setAppIntegrations, setAutoSceneSwitching } from '@/composables/useAppIntegrations'
+import { useAppIntegrations, setAppIntegrations, setAutoSceneSwitching, useAutoSceneSwitching } from '@/composables/useAppIntegrations'
 import { getAppScene, ensureSceneForApp, appSceneHasStarterContent } from '@/composables/useAppShortcutScenes'
 import { confirmDialog } from '@/composables/useConfirm'
 
@@ -158,7 +159,7 @@ const notificationsStore = useNotificationsStore()
 const runningApps = ref<RunningApp[]>([])
 const loadingApps = ref(false)
 const appIntegrations = useAppIntegrations()
-const autoSwitchingEnabled = ref(localStorage.getItem('autoSceneSwitching') === 'true')
+const autoSwitchingEnabled = useAutoSceneSwitching()
 const appSearch = ref('')
 const appProfiles = ref<AppProfileDto[]>([])
 const appProfilesLoaded = ref(false)
@@ -263,7 +264,8 @@ async function refreshRunningApps() {
   }
   try {
     const response = await apiClient.get('/metrics/running-apps')
-    runningApps.value = response.data.success ? (response.data.data ?? []) : []
+    runningApps.value = response.data.success ? (response.data.data ?? []).map((app: RunningApp) =>
+      exeKey(app.exe) === 'cursor' ? { ...app, name: 'Grok Build' } : app) : []
     if (!response.data.success) {
       console.error('Failed to load running applications:', response.data.error)
     }
@@ -275,10 +277,10 @@ async function refreshRunningApps() {
   }
 }
 
-function isAppIntegrationEnabled(appExe: string): boolean { return appIntegrations.value.some(i => i.appExe === appExe && i.enabled) }
+function isAppIntegrationEnabled(appExe: string): boolean { return appIntegrations.value.some(i => exeKey(i.appExe) === exeKey(appExe) && i.enabled) }
 
 async function toggleAppIntegration(app: RunningApp) {
-  const idx = appIntegrations.value.findIndex(i => i.appExe === app.exe)
+  const idx = appIntegrations.value.findIndex(i => exeKey(i.appExe) === exeKey(app.exe))
   if (idx >= 0) { appIntegrations.value[idx].enabled = !appIntegrations.value[idx].enabled }
   else { appIntegrations.value.push({ appExe: app.exe, appName: app.name, sceneId: '', enabled: true, autoCreateScene: false }) }
   saveAppIntegrations()
@@ -305,7 +307,7 @@ async function toggleAppIntegration(app: RunningApp) {
 }
 
 function updateAppScene(appExe: string, sceneId: string) {
-  const integration = appIntegrations.value.find(i => i.appExe === appExe)
+  const integration = appIntegrations.value.find(i => exeKey(i.appExe) === exeKey(appExe))
   if (integration) { integration.sceneId = sceneId; saveAppIntegrations() }
 }
 

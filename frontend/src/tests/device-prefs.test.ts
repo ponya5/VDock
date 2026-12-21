@@ -178,3 +178,33 @@ describe('detectSmallScreenDefaults', () => {
     expect(store.touchMode).toBe('tablet')
   })
 })
+
+it('previews, saves and restores backgrounds per profile and scene only on the touch device', async () => {
+  setEnv(390, 844, 390, 844, true)
+  await freshStore()
+  const { useDashboardStore } = await import('@/stores/dashboard')
+  const { useSceneBackground } = await import('@/composables/useSceneBackground')
+  const dashboard = useDashboardStore()
+  dashboard.currentProfile = {
+    id: 'one', scenes: [{ id: 'tools', background: { type: 'preset', preset: 'sunset-glow' } }, { id: 'other' }],
+  } as typeof dashboard.currentProfile
+  const bg = useSceneBackground()
+  expect(bg.background.value).toBe('sunset-glow')
+  bg.preview.value = { key: bg.key.value, preset: 'aurora' }
+  expect(bg.background.value).toBe('aurora')
+  expect(bg.saved.value).toBe('')
+  bg.preview.value = undefined
+  bg.apply('ocean-breeze')
+  await nextTick()
+  expect(localStorage.getItem('vdock_device_prefs')).toContain('ocean-breeze')
+  dashboard.currentSceneIndex = 1
+  expect(bg.preset.value).toBe('')
+  dashboard.currentSceneIndex = 0
+  dashboard.currentProfile!.id = 'two'
+  expect(bg.background.value).toBe('sunset-glow')
+  dashboard.currentProfile!.id = 'one'
+  expect(bg.background.value).toBe('ocean-breeze')
+  bg.apply('')
+  expect(bg.background.value).toBe('sunset-glow')
+  expect(putMock).not.toHaveBeenCalled()
+})

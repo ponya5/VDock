@@ -137,9 +137,14 @@ describe('wiring (source)', () => {
     expect(headerSrc).toContain('autohidePaused.value = false')
   })
 
-  it('the reveal FAB is enlarged to 120×68', () => {
-    expect(viewSrc).toContain('max(120px, calc(120px')
-    expect(viewSrc).toContain('max(68px, calc(68px')
+  it('keeps the header control inside a reserved gutter with a finger-sized target', () => {
+    const fab = viewSrc.match(/\.header-reveal-fab\s*\{([^}]+)\}/)?.[1] ?? ''
+    const gutter = viewSrc.match(/:has\(\.header-reveal-fab\) \.deck-main\s*\{[^}]*padding-right: calc\((\d+)px/)
+    const width = Number(fab.match(/width: (\d+)px/)?.[1])
+    const edge = Number(fab.match(/right: calc\((\d+)px/)?.[1])
+    expect(width).toBeGreaterThanOrEqual(44)
+    expect(Number(fab.match(/height: (\d+)px/)?.[1])).toBeGreaterThanOrEqual(44)
+    expect(width + edge).toBeLessThanOrEqual(Number(gutter?.[1]))
   })
 
   it('reduced-motion kills the pill animations', () => {

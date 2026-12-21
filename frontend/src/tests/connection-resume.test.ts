@@ -72,9 +72,11 @@ afterEach(() => {
 describe('connection status', () => {
   it('stays silent for a drop shorter than two seconds', () => {
     drop()
+    expect(connection.live).toBe(false)
     vi.advanceTimersByTime(RECONNECTING_AFTER_MS - 1)
     expect(connection.status).toBe('connected')
     join()
+    expect(connection.live).toBe(true)
     vi.advanceTimersByTime(OFFLINE_AFTER_MS)
     expect(connection.status).toBe('connected')
   })

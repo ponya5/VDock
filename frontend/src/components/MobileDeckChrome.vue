@@ -1,29 +1,22 @@
 <template>
-  <!-- Dedicated mobile chrome: a single slim bar that puts the two actions
-       a phone deck actually needs — switching scenes and flipping pages —
-       one tap away, with everything else behind an overflow menu. No
-       configuration affordances on this surface (DL-061). -->
-  <header
-    class="mobile-chrome"
-    :class="{ 'rail-hidden': railHidden }"
-    @pointerdown.capture="restartRailTimer"
-  >
+  <footer v-show="!railHidden" class="mc-footer" @pointerdown.capture="restartRailTimer">
     <div
-      v-show="!railHidden"
       ref="railRef"
       class="mc-scene-rail"
-      :class="{ 'wipe-next': wipeDir === 'next', 'wipe-prev': wipeDir === 'prev' }"
+      :style="{ '--scene-slots': visibleSlots }"
+      :class="{ 'wipe-next': wipeDir === 'next', 'wipe-prev': wipeDir === 'prev', 'swipe-scenes': railFits }"
       role="radiogroup"
+      @keydown.left.prevent="stepScene(-1)"
+      @keydown.right.prevent="stepScene(1)"
       aria-label="Scene selector"
     >
       <!-- Measured glider: sized from the active segment's real box so it
            stays aligned once the rail scrolls (a %-of-container glider
            misplaces under overflow). -->
-      <span class="mc-glider" :style="gliderStyle" aria-hidden="true"></span>
+      <span class="mc-glider" :class="{ still: !settingsStore.animationsEnabled }" :style="gliderStyle" aria-hidden="true"></span>
       <button
         v-for="(scene, i) in scenes"
         :key="scene.id"
-        ref="segmentRefs"
         type="button"
         role="radio"
         :aria-checked="i === currentSceneIndex ? 'true' : 'false'"
@@ -33,7 +26,6 @@
         class="mc-seg"
         :class="{
           'is-active': i === currentSceneIndex,
-          'is-compact': compactRail && i !== currentSceneIndex,
           'agent-waiting': sceneWaiting(scene),
           'seg-sweep-out': sweep?.out === i,
           'seg-sweep-in': sweep?.in === i,
@@ -51,20 +43,52 @@
         />
         <FontAwesomeIcon v-else-if="scene.icon" :icon="parseIcon(scene.icon)" class="mc-seg-icon" />
         <span
-          v-if="compactRail && i !== currentSceneIndex && !segLogo(scene) && !scene.icon"
+          v-if="!segLogo(scene) && !scene.icon"
           class="mc-seg-initial"
           aria-hidden="true"
         >{{ sceneInitial(scene) }}</span>
-        <span v-if="!compactRail || i === currentSceneIndex" class="mc-seg-label">{{ scene.name }}</span>
+        <span class="mc-seg-label">{{ shortName(scene) }}</span>
         <span
-          v-if="sceneAppIsLive(scene, appIntegrations) || sceneWaiting(scene)"
+          v-if="needsApproval(scene) || sceneAppIsLive(scene, appIntegrations) || sceneWaiting(scene)"
+          :class="{ approval: needsApproval(scene), 'agent-waiting': sceneWaiting(scene) }"
           class="mc-live"
-          :class="{ 'agent-waiting': sceneWaiting(scene) }"
-          :title="sceneWaiting(scene) ? `${scene.name}'s agent is waiting for input` : `${scene.name}'s app is running`"
+          :title="needsApproval(scene) ? 'Needs approval' : sceneWaiting(scene) ? `${scene.name}'s agent is waiting for input` : `${scene.name}'s app is running`"
         ></span>
       </button>
     </div>
 
+    <button v-if="!railFits && scenes.length > 1" class="mc-all" type="button"
+      aria-label="All scenes" @click="sceneList?.showModal()">
+      <FontAwesomeIcon :icon="['fas', 'table-cells-large']" />
+    </button>
+    <dialog ref="sceneList" class="mc-list" aria-label="All scenes" @click.self="sceneList?.close()">
+      <div>
+        <strong>All scenes</strong>
+        <button type="button" aria-label="Close" @click="sceneList?.close()"><FontAwesomeIcon :icon="['fas', 'xmark']" /></button>
+      </div>
+      <button v-for="(scene, i) in scenes" :key="scene.id" type="button"
+        :aria-current="i === currentSceneIndex" @click="sceneList?.close(); selectScene(i)">
+        <img v-if="segLogo(scene)" class="mc-seg-logo" :src="segLogo(scene)!" alt="" />
+        <FontAwesomeIcon v-else :icon="scene.icon ? parseIcon(scene.icon) : ['fas','layer-group']" />
+        <span>{{ scene.name }}</span>
+        <FontAwesomeIcon v-if="needsApproval(scene) || sceneWaiting(scene)" :icon="['fas', 'bell']" />
+        <FontAwesomeIcon v-if="i === currentSceneIndex" :icon="['fas', 'check']" />
+      </button>
+    </dialog>
+  </footer>
+
+  <header class="mobile-chrome" :class="{ 'rail-hidden': railHidden }" @pointerdown.capture="restartRailTimer">
+    <div v-if="!railHidden" class="mc-host" :title="host">
+      <FontAwesomeIcon :icon="['fas','desktop']" />
+      <strong>{{ host }}</strong>
+      <span :class="{ offline: !connection.live }">
+        {{ connection.live ? 'Live' : connection.status === 'connected' ? 'Connecting' : connection.status }}
+      </span>
+    </div>
+    <button v-if="!railHidden && needsYou && settingsStore.missionControlEnabled !== false"
+      class="mc-attention" type="button" :aria-label="needsYou + ' need attention'" @click="onMissionControl">
+      <FontAwesomeIcon :icon="['fas','bell']" /> {{ needsYou }} <span>waiting</span>
+    </button>
     <div v-if="totalPages > 1 && !railHidden" class="mc-pages">
       <button type="button" class="mc-page-btn" aria-label="Previous page" @click="emit('previousPage')">
         <FontAwesomeIcon :icon="['fas', 'chevron-left']" />
@@ -130,6 +154,10 @@
       </button>
     </div>
 
+    <button v-if="showStyleShortcut" type="button" class="mc-style-btn"
+      aria-label="Tile styles" @click="openLooks">
+      <FontAwesomeIcon :icon="['fas', 'palette']" />
+    </button>
     <div ref="menuWrapRef" class="mc-more-wrap">
       <button
         type="button"
@@ -141,7 +169,17 @@
         <FontAwesomeIcon :icon="['fas', 'satellite-dish']" />
         <span v-if="needsYou > 0" class="mc-more-badge" aria-hidden="true"></span>
       </button>
-      <div v-if="menuOpen" class="mc-menu" role="menu">
+      <div v-show="menuOpen" class="mc-menu" role="menu">
+        <div ref="alertSlot" class="mc-alerts" @click="menuOpen = false" />
+        <button v-if="scenes[currentSceneIndex]" type="button" role="menuitem" class="mc-menu-item"
+          @click="menuOpen = false; showBackground = true">
+          <FontAwesomeIcon :icon="['fas', 'image']" /> Scene background
+        </button>
+        <button v-if="!showStyleShortcut" type="button" role="menuitem" class="mc-menu-item" data-testid="mc-menu-styles" @click="openLooks">
+          <FontAwesomeIcon :icon="['fas', 'palette']" />
+          <span>Tile styles</span>
+          <span class="mc-look-name">{{ tileLooks.find(item => item.id === (devicePrefs.tileLook ?? 'saved'))?.name }}</span>
+        </button>
         <button
           v-if="settingsStore.missionControlEnabled !== false"
           type="button"
@@ -204,7 +242,7 @@
             <FontAwesomeIcon :icon="['fas', 'pen-to-square']" />
             <span>Edit buttons</span>
           </button>
-          <button type="button" role="menuitem" class="mc-menu-item" data-testid="mc-menu-settings" @click="onMenu('openSettings')">
+          <button type="button" role="menuitem" v-if="canOpenSettings()" class="mc-menu-item" data-testid="mc-menu-settings" @click="onMenu('openSettings')">
             <FontAwesomeIcon :icon="['fas', 'gear']" />
             <span>Settings</span>
           </button>
@@ -236,6 +274,9 @@
 
     <!-- Teleported: inside the top bar it sat under floating buttons (DL-011). -->
     <Teleport to="body">
+      <SceneBackgroundSheet v-if="showBackground && scenes[currentSceneIndex]"
+        :scene-name="scenes[currentSceneIndex].name" @close="showBackground = false" />
+      <TileLookPicker v-if="showLooks" @close="showLooks = false" />
       <InstallSheet v-if="showInstall" @close="showInstall = false" />
     </Teleport>
 
@@ -257,14 +298,17 @@
 </template>
 
 <script setup lang="ts">
-import { computed, ref, watch, onMounted, onUnmounted, nextTick } from 'vue'
+import { canOpenSettings } from '@/utils/settingsAccess'
+import { useMediaQuery } from '@vueuse/core'
+import { defineAsyncComponent, computed, ref, watch, onMounted, onUnmounted, nextTick } from 'vue'
 import { FontAwesomeIcon } from '@fortawesome/vue-fontawesome'
 import { useElectron } from '@/composables/useElectron'
 import { refreshVdock } from '@/composables/useVdockRefresh'
 import { useAppIntegrations } from '@/composables/useAppIntegrations'
 import { useSettingsStore } from '@/stores/settings'
-import { startAppDetection, stopAppDetection, sceneAppIsLive, sceneLogo, loadProfileMaps } from '@/services/appDetection'
-import { initAgentState } from '@/services/agentState'
+import { startAppDetection, stopAppDetection, sceneAppIsLive, sceneLogo, sceneAppProfile, loadProfileMaps } from '@/services/appDetection'
+import { connection } from '@/services/connection'
+import { agentStateEntry, initAgentState } from '@/services/agentState'
 import { sceneAgentIsWaiting, sceneWaitingAgent } from '@/services/agentWaiting'
 import { sceneSwipe } from '@/services/sceneSwipe'
 import { normalizeFaIcon } from '@/utils/normalizeFaIcon'
@@ -278,6 +322,8 @@ import { openMissionControl } from '@/services/missionControl'
 import { supportsFullscreenApi, isRunningStandalone } from '@/utils/fullscreenSupport'
 import { IOS_FULLSCREEN_CALLOUT } from '@/utils/installCopy'
 import InstallSheet from '@/components/InstallSheet.vue'
+import { tileLooks } from '@/utils/tileLook'
+import { useSwipe } from '@/composables/useGestures'
 import type { Scene } from '@/types'
 import { version as appVersion } from '../../package.json'
 
@@ -286,7 +332,7 @@ interface Props {
   currentSceneIndex: number
   totalPages: number
   currentPageIndex: number
-  /** Tablet / 7" panel: Edit buttons + Settings live in the menu (DL-011). */
+  /** Tablet and panel editing. Full Settings has a separate device gate. */
   canConfigure?: boolean
 }
 
@@ -303,11 +349,26 @@ const appIntegrations = useAppIntegrations()
 const settingsStore = useSettingsStore()
 const needsYou = useNeedsYouCount()
 const devicePrefs = useDevicePrefs()
+const TileLookPicker = defineAsyncComponent(() => import('./TileLookPicker.vue'))
+const host = window.location.hostname || 'VDock'
+const SceneBackgroundSheet = defineAsyncComponent(() => import('./SceneBackgroundSheet.vue'))
+const showBackground = ref(false)
+const sceneList = ref<HTMLDialogElement>()
+const showLooks = ref(false)
+function needsApproval(scene: Scene) {
+  return agentStateEntry(sceneAppProfile(scene, appIntegrations.value)?.status_source)?.state === 'permission'
+}
+function openLooks() {
+  menuOpen.value = false
+  showLooks.value = true
+}
 
 // Short landscape: the scene bar folds away after a few idle seconds (opt-in,
 // per device). Fullscreen and the menu button stay docked on the right.
-const { docked: railDocked } = useMobileChromeRail()
+const { docked: railDocked, alertSlot } = useMobileChromeRail()
 const railHidden = ref(false)
+const wideHeader = useMediaQuery('(min-width: 520px)')
+const showStyleShortcut = computed(() => wideHeader.value && !railHidden.value && props.totalPages <= 1)
 const autoHideSeconds = computed(() => settingsStore.sceneBarAutoHideSeconds ?? 0)
 /** Bumped each time the idle countdown (re)starts so the progress line restarts. */
 const countdownKey = ref(0)
@@ -328,7 +389,7 @@ function restartRailTimer() {
   countdownKey.value++
   countdownActive.value = true
   railTimer = setTimeout(() => {
-    if (menuOpen.value) { restartRailTimer(); return }
+    if (menuOpen.value || showLooks.value || showBackground.value || sceneList.value?.open) { restartRailTimer(); return }
     railHidden.value = true
     countdownActive.value = false
   }, autoHideSeconds.value * 1000)
@@ -390,9 +451,23 @@ function segLogo(scene: Scene): string | null {
   return sceneLogo(scene, appIntegrations.value)
 }
 
-/** With more than 3 scenes only the active one keeps its name (DL-027) —
- *  the rest collapse to logo/icon/initial so more of them fit on screen. */
-const compactRail = computed(() => props.scenes.length > 3)
+async function stepScene(delta: number) {
+  const count = props.scenes.length
+  if (!count) return
+  const index = (props.currentSceneIndex + delta + count) % count
+  selectScene(index)
+  await nextTick()
+  segments()[index]?.focus({ preventScroll: true })
+}
+
+// Keep the two Claude scenes distinguishable on a 320px phone.
+function shortName(scene: Scene) {
+  if (!shortLandscape.value && (scene.name === 'Claude Code' || scene.name === 'Claude Cowork')) {
+    const short = scene.name === 'Claude Code' ? 'Claude CLI' : 'Cowork'
+    if (!props.scenes.some(s => s.name === short)) return short
+  }
+  return scene.name
+}
 
 function sceneInitial(scene: Scene): string {
   return (scene.name.trim()[0] ?? '?').toUpperCase()
@@ -413,16 +488,45 @@ function selectScene(index: number) {
 // content, so the indicator tracks correctly no matter how far the rail
 // is scrolled. Re-measured on scene/list changes and rail resizes.
 const railRef = ref<HTMLElement | null>(null)
-const segmentRefs = ref<HTMLElement[]>([])
+// Preserve native scrolling for long scene lists. When the whole row fits
+// it can also switch scenes, even over a deck full of sliders and holds.
+const railFits = ref(false)
+const visibleSlots = ref(1)
+const landscape = useMediaQuery('(orientation: landscape)')
+useSwipe(railRef, {
+  onSwipeEnd(direction) {
+    if (!railFits.value || props.scenes.length < 2 || (direction !== 'LEFT' && direction !== 'RIGHT')) return
+    const count = props.scenes.length
+    selectScene((props.currentSceneIndex + (direction === 'LEFT' ? 1 : -1) + count) % count)
+  }
+})
+// Vue does not guarantee v-for template ref order after reordering.
+const segments = () => railRef.value?.querySelectorAll<HTMLButtonElement>('.mc-seg') ?? []
 const gliderStyle = ref<Record<string, string>>({ opacity: '0' })
 
 async function measureGlider() {
   await nextTick()
-  const el = segmentRefs.value?.[props.currentSceneIndex]
+  if (railHidden.value) return
+  const buttons = segments()
+  const el = buttons[props.currentSceneIndex]
   if (!el || !railRef.value) {
     gliderStyle.value = { opacity: '0' }
     return
   }
+  const rail = railRef.value
+  // Include the optional jump button in the available space so rotating
+  // back to a wide screen cannot leave the footer stuck in overflow mode.
+  const available = rail.clientWidth + (rail.parentElement?.querySelector<HTMLElement>('.mc-all')?.offsetWidth ?? 0)
+  // Size a whole number of tabs between the safe insets. Reserve the
+  // jump button only when the complete list cannot fit at touch size.
+  const css = getComputedStyle(rail)
+  const gap = parseFloat(css.columnGap) || 2
+  const minimum = parseFloat(css.getPropertyValue('--scene-min')) || 76
+  const capacity = (width: number) => Math.max(1, Math.floor((width + gap) / (minimum + gap)))
+  railFits.value = buttons.length <= capacity(available)
+  visibleSlots.value = railFits.value ? buttons.length : capacity(available - 44)
+  await nextTick()
+  if (!rail.contains(el) || railHidden.value) return
   gliderStyle.value = {
     transform: `translateX(${el.offsetLeft}px)`,
     width: `${el.offsetWidth}px`,
@@ -430,16 +534,20 @@ async function measureGlider() {
   }
   // A scene change from anywhere (rail tap, page swipe) keeps the active
   // segment visible — nearest-edge scroll, no jarring jumps.
-  el.scrollIntoView({ behavior: 'smooth', block: 'nearest', inline: 'nearest' })
+  const longJump = Math.abs(el.offsetLeft - rail.scrollLeft) > rail.clientWidth * 1.25
+  const instant = longJump || reduceMotion || !settingsStore.animationsEnabled
+  el.scrollIntoView?.({ behavior: instant ? 'instant' : 'smooth', block: 'nearest', inline: 'nearest' })
 }
 
 let railObserver: ResizeObserver | null = null
-watch(() => [props.currentSceneIndex, props.scenes.length], measureGlider)
+watch(() => [props.currentSceneIndex, railHidden.value, landscape.value, ...props.scenes.map(s => s.id + ':' + s.name)], measureGlider)
 onMounted(() => {
   measureGlider()
   scrollWaitingIntoView()
   if (typeof ResizeObserver !== 'undefined' && railRef.value) {
-    railObserver = new ResizeObserver(() => measureGlider())
+    railObserver = new ResizeObserver(([entry]) => {
+      if (entry?.contentRect.width) measureGlider()
+    })
     railObserver.observe(railRef.value)
   }
 })
@@ -470,11 +578,12 @@ function scrollWaitingIntoView() {
   for (const k of autoScrolledWaits) {
     if (!liveKeys.has(k)) autoScrolledWaits.delete(k)
   }
+  const buttons = segments()
   for (const [i, scene] of props.scenes.entries()) {
     if (!sceneWaiting(scene)) continue
     const key = `${scene.id}:${sceneWaitingAgent(scene, appIntegrations.value)?.entry.ts ?? 0}`
     if (autoScrolledWaits.has(key)) continue
-    const el = segmentRefs.value?.[i]
+    const el = buttons[i]
     if (!el) continue
     autoScrolledWaits.add(key)
     const clipped =
@@ -543,7 +652,7 @@ function segmentSwipeStyle(i: number): Record<string, string> | undefined {
     } as Record<string, string>
   }
   if (!sceneSwipe.dragging || i !== props.currentSceneIndex) return undefined
-  if (reduceMotion) {
+  if (reduceMotion || !settingsStore.animationsEnabled) {
     return { opacity: String(dragOpacity(sceneSwipe.progress)), transition: 'none' }
   }
   const grad = WIPE_GRADIENTS[sceneSwipe.dir]
@@ -567,6 +676,7 @@ watch(() => props.currentSceneIndex, (newIdx, oldIdx) => {
   const p = sceneSwipe.justSwiped ? Math.min(sceneSwipe.progress, 1) : 0
   sceneSwipe.justSwiped = false
   sweepBack.value = null
+  if (reduceMotion || !settingsStore.animationsEnabled) return
   sweep.value = {
     out: oldIdx,
     in: newIdx,
@@ -579,7 +689,7 @@ watch(() => props.currentSceneIndex, (newIdx, oldIdx) => {
 })
 
 watch(() => sceneSwipe.dragging, (dragging) => {
-  if (dragging || sceneSwipe.justSwiped || sceneSwipe.progress === 0) return
+  if (reduceMotion || !settingsStore.animationsEnabled || dragging || sceneSwipe.justSwiped || sceneSwipe.progress === 0) return
   const dir = sceneSwipe.dir
   sweepBack.value = {
     idx: props.currentSceneIndex,
@@ -770,10 +880,11 @@ onUnmounted(() => {
   z-index: 40;
   display: flex;
   align-items: center;
-  gap: 8px;
-  height: 56px;
+  gap: 6px;
+  background: #0d1322ce; color: #f2f6ff;
+  height: 52px;
   flex-shrink: 0;
-  padding: 6px 8px;
+  padding: 4px 8px 4px 12px;
   box-sizing: border-box;
   border-bottom: 1px solid rgba(255, 255, 255, 0.08);
 }
@@ -826,25 +937,23 @@ onUnmounted(() => {
 
 /* --- Scene rail ---------------------------------------------------------- */
 .mc-scene-rail {
+  --scene-min: 76px;
+  --scene-gap: 2px;
+  scroll-snap-type: x proximity;
   position: relative;
   flex: 1 1 auto;
   min-width: 0;
   display: flex;
   align-items: stretch;
-  gap: 2px;
-  padding: 4px;
-  border-radius: 16px;
-  border: 1px solid rgba(255, 255, 255, 0.1);
-  /* Dark glass: white labels stay readable over light wallpapers too - the
-     old 8% white backing gave inactive names ~1.6:1 contrast (DL-011). */
-  background: rgba(8, 10, 28, 0.5);
-  -webkit-backdrop-filter: blur(14px);
-  backdrop-filter: blur(14px);
-  -webkit-backdrop-filter: blur(14px);
+  gap: var(--scene-gap);
+  padding: 4px 0;
+  border-radius: 0;
+  overscroll-behavior-x: contain;
   overflow-x: auto;
   scrollbar-width: none;
 }
 .mc-scene-rail::-webkit-scrollbar { display: none; }
+.mc-scene-rail.swipe-scenes { touch-action: pan-y pinch-zoom; }
 
 .mc-glider {
   position: absolute;
@@ -853,8 +962,8 @@ onUnmounted(() => {
   left: 0;
   width: 0;
   border-radius: 12px;
-  background: #1f6fd1;
-  box-shadow: 0 4px 12px rgba(31, 111, 209, 0.45);
+  background: #1b2940;
+  box-shadow: inset 0 0 0 1px #819ec93b;
   transition:
     transform 0.25s cubic-bezier(0.23, 1, 0.32, 1),
     width 0.25s cubic-bezier(0.23, 1, 0.32, 1),
@@ -863,24 +972,28 @@ onUnmounted(() => {
   z-index: 1;
 }
 
+.mc-glider.still { transition: none; }
+
 .mc-seg {
   -webkit-user-select: none;
   user-select: none;
   position: relative;
   z-index: 2;
-  flex: 0 0 auto;
+  flex: 0 0 calc((100% + var(--scene-gap)) / var(--scene-slots) - var(--scene-gap));
+  scroll-snap-align: start;
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 7px;
-  min-width: 72px;
-  min-height: 48px;
-  padding: 8px 12px;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+  min-height: 56px;
+  padding: 4px;
   border: none;
   border-radius: 12px;
   background: transparent;
-  color: rgba(255, 255, 255, 0.86);
-  font-size: clamp(0.72rem, 0.5rem + 1.2vw, 0.95rem);
+  color: #b5c4db;
+  font-size: 0.75rem;
   font-weight: 600;
   white-space: nowrap;
   cursor: pointer;
@@ -891,11 +1004,9 @@ onUnmounted(() => {
   transition: transform 80ms ease;
 }
 .mc-seg.is-active { color: #fff; }
-/* Collapsed (name hidden) segments: square-ish, still a 48px touch target. */
-.mc-seg.is-compact { min-width: 48px; padding: 8px 10px; }
 .mc-seg-initial { font-weight: 700; font-size: 1.05em; }
 
-.mc-seg-icon { flex-shrink: 0; }
+.mc-seg-icon { flex-shrink: 0; font-size: 1.125rem; }
 
 /* App logo (DL-086) — smaller than desktop's 26px but still legible on a
    phone rail. */
@@ -907,15 +1018,17 @@ onUnmounted(() => {
   border-radius: 5px;
 }
 
+.mc-seg-logo[src$="/grok-build.png"] { object-view-box: inset(16%); }
+
 .mc-seg-label {
-  max-width: 96px;
+  max-width: 100%;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
 .mc-live {
-  flex-shrink: 0;
+  position: absolute; right: 7px; top: 7px;
   width: 7px;
   height: 7px;
   border-radius: 50%;
@@ -923,32 +1036,8 @@ onUnmounted(() => {
   box-shadow: 0 0 6px rgba(52, 208, 88, 0.8);
 }
 
-/* Agent waiting — the whole segment fills green and pulses so the idle
-   agent's scene is findable from any other scene on a small screen —
-   a 2 px outline alone was invisible at 7" (DL-080 follow-up #3). */
-.mc-seg.agent-waiting {
-  background: rgba(34, 197, 94, 0.16);
-  box-shadow:
-    inset 0 0 0 3px rgba(34, 197, 94, 0.95),
-    0 0 14px rgba(34, 197, 94, 0.5);
-  animation: mc-waiting-pulse 1.6s ease-in-out infinite;
-}
-
-@keyframes mc-waiting-pulse {
-  0%, 100% {
-    background: rgba(34, 197, 94, 0.16);
-    box-shadow:
-      inset 0 0 0 3px rgba(34, 197, 94, 0.95),
-      0 0 12px rgba(34, 197, 94, 0.5);
-  }
-  50% {
-    background: rgba(34, 197, 94, 0.4);
-    box-shadow:
-      inset 0 0 0 3px #86efac,
-      0 0 26px rgba(34, 197, 94, 0.85),
-      0 0 6px rgba(134, 239, 172, 0.7);
-  }
-}
+.mc-live.approval { background: #ffc578; box-shadow: 0 0 0 2px #101827; }
+.mc-seg.agent-waiting { color: #85eed6; }
 
 .mc-live.agent-waiting {
   width: 12px;
@@ -1216,6 +1305,13 @@ onUnmounted(() => {
 
 /* --- Overflow menu ---------------------------------------------------------- */
 .mc-more-wrap { position: relative; flex: 0 0 auto; }
+.mc-style-btn {
+  flex: none; width: 44px; height: 44px; border-radius: 14px;
+  background: linear-gradient(145deg, #283a4c, #1b2338);
+  color: #8cf0d6; font-size: 1.0625rem; border: 1px solid #9bffe93d;
+}
+.mc-style-btn:active { filter: brightness(1.4); }
+.mc-look-name { margin-left: auto; color: #8cf0d6; font-size: .85em; }
 .mc-more-btn {
   position: relative;
   width: 44px;
@@ -1257,6 +1353,9 @@ onUnmounted(() => {
 }
 
 .mc-menu {
+  max-height: calc(100dvh - 86px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+  overflow-y: auto;
+  overscroll-behavior: contain;
   position: absolute;
   top: calc(100% + 6px);
   right: 0;
@@ -1375,15 +1474,91 @@ onUnmounted(() => {
   color: rgba(255, 255, 255, 0.45);
 }
 
-/* Short landscape phones: a slimmer bar that still keeps 44px targets (DL-166 layout).
-   Must stay after the base .mc-seg rules - same specificity, so source order decides
-   (it used to sit above them and never applied: 48px segments overflowed a 46px bar).
-   560px leaves the 1024x600 panel on the standard bar. */
+.mc-footer {
+  order: 1; display: flex; align-items: center; flex: none; z-index: 35;
+  padding: 0 8px env(safe-area-inset-bottom);
+  color: #f4f7ff; background: #0e1524ed; border-top: 1px solid #839abd42;
+}
+/* Bleed the paint to the glass edges. The phone's safe-area padding stays
+   in the controls' hit boxes and the deck keeps its own inset. */
+.mobile-chrome:not(.rail-hidden), .mc-footer {
+  margin-left: calc(-1 * var(--deck-left, 0px));
+  margin-right: calc(-1 * var(--deck-right, 0px));
+  padding-left: calc(var(--deck-left, 0px) + 8px);
+  padding-right: calc(var(--deck-right, 0px) + 8px);
+}
+.mobile-chrome:not(.rail-hidden) { padding-left: calc(var(--deck-left, 0px) + 12px); }
+.mc-host, .mc-attention {
+  display: flex; align-items: center; gap: 8px; font-size: 0.875rem;
+}
+.mc-host { flex: 1; min-width: 0; }
+.mc-host strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mc-host > svg { color: #a9bfdb; }
+.mc-host span { color: #72ecd0; font-size: 0.8125rem; }
+.mc-host span::before { content: ''; display: inline-block; width: 7px; height: 7px; margin-right: 5px; border-radius: 50%; background: currentColor; }
+.mc-host span.offline { color: #ffca83; }
+.mc-attention, .mc-all, .mc-list button {
+  background: #1c2940; color: #d1def4; border: none; min-height: 44px;
+  padding: 0 10px; border-radius: 14px; min-width: 44px;
+}
+.mc-attention { background: #ffcb8220; color: #ffc776; font-weight: 650; gap: 5px; }
+.mc-all { width: 44px; flex: none; }
+.mc-list {
+  width: min(94vw, 440px); max-height: 84dvh; overflow-y: auto; margin: auto;
+  padding: 0 12px 12px; background: #121d30; color: #f3f6ff; border-radius: 20px;
+  border: 1px solid #35455f; overscroll-behavior: contain;
+}
+.mc-alerts :deep(.agent-waiting-dock), .mc-alerts :deep(.agent-waiting-snooze) {
+  position: static; transform: none; flex-wrap: wrap; align-items: center;
+  white-space: normal; box-shadow: none; max-width: 100%; border-radius: 14px; margin: 6px auto;
+}
+.mc-alerts :deep(.dock-chip) { max-width: 100%; box-shadow: none; }
+.mc-alerts :deep(.dock-inbox) { display: none; }
+.mc-alerts :deep(.snooze-label) { flex: 1 1 70%; }
+.mc-alerts :deep(.snooze-btn) { padding: 6px 10px; }
+.mc-list::backdrop { background: #070b18aa; }
+.mc-list div, .mc-list button { display: flex; gap: 12px; align-items: center; font-size: 0.9375rem; }
+.mc-list div { position: sticky; top: 0; padding: 8px; background: inherit; justify-content: space-between; }
+.mc-list > button { width: 100%; min-height: 52px; margin-top: 4px; text-align: left; }
+.mc-list span { flex: 1; overflow-wrap: anywhere; }
+.mc-list [aria-current=true] { color: #78ecd5; background: #284255; }
+@media (orientation: landscape) {
+  .mc-scene-rail { --scene-min: 122px; }
+  .mc-seg { min-height: 44px; flex-direction: row; gap: 7px; font-size: 0.8125rem; padding: 4px 9px; }
+  .mc-seg-label { min-width: 0; white-space: normal; line-height: 1.1; overflow-wrap: anywhere; }
+}
+@media (max-width: 519px) {
+  .mc-attention span, .mobile-chrome:has(.mc-pages) .mc-host strong { display: none; }
+  .mobile-chrome { gap: 4px; }
+}
+@media (max-width: 369px) {
+  .mc-host svg, .mobile-chrome:has(.mc-pages) .mc-host { display: none; }
+  .mc-host { gap: 3px; }
+  .mc-scene-rail { --scene-min: 70px; }
+  .mc-seg { font-size: 0.6875rem; }
+}
 @media (orientation: landscape) and (max-height: 560px) {
-  .mobile-chrome { height: 52px; padding: 2px 8px; }
-  .mc-scene-rail { padding: 0 3px; border-radius: 14px; }
-  .mc-seg { min-height: 44px; padding: 4px 12px; }
-  .mc-seg.is-compact { min-width: 44px; }
+  .mobile-chrome { height: 48px; padding-block: 2px; }
+  .mc-scene-rail { padding-block: 3px; }
   .mc-glider { top: 3px; bottom: 3px; }
+}
+@media (orientation: landscape) and (min-width: 650px) and (max-height: 560px) {
+  .mc-menu {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    width: min(600px, calc(100vw - 24px - var(--deck-left, 0px) - var(--deck-right, 0px)));
+    max-width: none;
+    gap: 4px;
+    background: #111b2df7;
+    box-sizing: border-box;
+  }
+  .mc-menu-item { background: #ffffff09; min-width: 0; text-align: left; }
+  .mc-menu-item:active { background: #ffffff20; }
+  .mc-menu-item > svg { flex-shrink: 0; }
+  .mc-menu-version, .mc-alerts { grid-column: 1 / -1; }
+  .mc-alerts:not(:has(*)) { display: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .mc-glider { transition: none; }
 }
 </style>

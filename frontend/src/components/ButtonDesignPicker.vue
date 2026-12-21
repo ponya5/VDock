@@ -1,6 +1,6 @@
 <template>
   <div class="design-picker">
-    <div class="design-swatch-grid" role="radiogroup" aria-label="Button design">
+    <div class="design-swatch-grid" role="group" aria-label="Button design">
       <button
         v-for="d in designs"
         :key="d.value"
@@ -8,6 +8,7 @@
         class="design-swatch-wrap"
         :class="{ selected: modelValue === d.value }"
         :title="d.label"
+        :aria-pressed="modelValue === d.value"
         @click="emit('update:modelValue', d.value)"
       >
         <!-- Mini deck-button stub: the global .deck-button-* classes render
@@ -32,6 +33,10 @@
         <span class="design-name">{{ d.label }}</span>
       </button>
     </div>
+
+    <p v-if="modelValue === 'byaction'" class="design-help">
+      Each key follows its action. Volume uses Ocean, playback uses Deck Key and toggles use Status Key.
+    </p>
 
     <!-- Animated / overlay effects stay in a select — they aren't card
          designs and a static swatch would misrepresent them. Picking one
@@ -58,6 +63,10 @@ const props = defineProps<{ modelValue?: string }>()
 const emit = defineEmits<{ 'update:modelValue': [value: string] }>()
 
 const designs = [
+  { value: 'byaction',  label: 'By action',  icon: ['fas', 'layer-group'] },
+  { value: 'orbit', label: 'Orbit', icon: ['fas', 'satellite'] },
+  { value: 'prism', label: 'Prism', icon: ['fas', 'diamond'] },
+  { value: 'carbon', label: 'Carbon', icon: ['fas', 'microchip'] },
   { value: 'none',      label: 'Classic',    icon: ['fas', 'square'] },
   { value: 'glass',     label: 'Glass',      icon: ['fas', 'droplet'] },
   { value: 'glowglass', label: 'Glow Glass', icon: ['fas', 'star'] },
@@ -110,6 +119,16 @@ function onOverlayChange(e: Event) {
 </script>
 
 <style scoped>
+.design-help {
+  color: var(--color-text-secondary);
+  font-size: 0.875rem;
+  margin: 0;
+}
+
+.design-swatch-wrap:active .design-swatch {
+  filter: brightness(1.2);
+}
+
 .design-picker {
   display: flex;
   flex-direction: column;
@@ -118,9 +137,7 @@ function onOverlayChange(e: Event) {
 
 .design-swatch-grid {
   display: grid;
-  /* Fixed ~88px tiles, as many per row as fit — wide panels use 2 rows
-     instead of leaving the sides empty. */
-  grid-template-columns: repeat(auto-fill, 88px);
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 82px), 1fr));
   gap: 8px;
   justify-content: start;
 }
@@ -144,7 +161,7 @@ function onOverlayChange(e: Event) {
 }
 
 .design-swatch-wrap.selected {
-  border-color: var(--color-accent, #4aa3ff);
+  border-color: #78e2cd;
   background: color-mix(in srgb, var(--color-accent, #4aa3ff) 14%, transparent);
 }
 
@@ -156,7 +173,8 @@ function onOverlayChange(e: Event) {
   align-items: center;
   justify-content: center;
   width: 100%;
-  aspect-ratio: 1;
+  aspect-ratio: 1.2;
+  max-height: 86px;
   border-radius: 16px;
   border: 1px solid rgba(255, 255, 255, 0.18);
   background: rgba(20, 16, 50, 0.4);
@@ -244,7 +262,7 @@ function onOverlayChange(e: Event) {
 
 @media (max-width: 640px) {
   .design-swatch-grid {
-    grid-template-columns: repeat(auto-fill, 72px);
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 72px), 1fr));
     gap: 6px;
   }
 }

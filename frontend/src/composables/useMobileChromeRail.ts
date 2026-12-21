@@ -1,4 +1,4 @@
-import { ref } from 'vue'
+import { ref, shallowRef } from 'vue'
 
 /**
  * The phone's scene bar can fold away on a short landscape screen (device pref
@@ -7,6 +7,9 @@ import { ref } from 'vue'
  */
 const docked = ref(false)
 
+// Keep actionable notices available without floating them over scene tabs.
+const alertSlot = shallowRef<HTMLElement | null>(null)
+
 export function useMobileChromeRail() {
-  return { docked }
+  return { docked, alertSlot }
 }

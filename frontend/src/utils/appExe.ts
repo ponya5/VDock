@@ -10,10 +10,12 @@
 
 /** Comparison key: 'Spotify.app' / 'spotify' / 'Spotify.exe' → 'spotify'. */
 export function exeKey(value?: string | null): string {
-  return (value ?? '')
+  const key = (value ?? '')
     .toLowerCase()
     .replace(/\.(app|exe)$/, '')
     .replace(/[^a-z0-9]/g, '')
+  // Existing integration ids and executable names predate the Grok Build rename.
+  return key === 'grokbuild' ? 'cursor' : key
 }
 
 /** Outer `.app` bundle name inside a path — helpers nested in a bundle count

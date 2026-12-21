@@ -1,6 +1,9 @@
 // DL-026: deck-style key designs (deckkey/statuskey/fullart/folder), the
 // ButtonDesignPicker swatch grid, and Button Size resizing the actual button
 // box — not just icon/label — via width/height% + place-self on the grid item.
+import { createPinia, setActivePinia } from 'pinia'
+import { useSettingsStore } from '@/stores/settings'
+import { useButtonActions } from '@/composables/useButtonActions'
 import { describe, it, expect } from 'vitest'
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
@@ -12,7 +15,6 @@ const mainCss = readFileSync(resolve(__dirname, '../assets/styles/main.css'), 'u
 const picker = readFileSync(resolve(__dirname, '../components/ButtonDesignPicker.vue'), 'utf-8')
 const editor = readFileSync(resolve(__dirname, '../components/ButtonEditor.vue'), 'utf-8')
 const settingsView = settingsSource()
-const buttonActions = readFileSync(resolve(__dirname, '../composables/useButtonActions.ts'), 'utf-8')
 
 describe('deck-key design effects', () => {
   it('registers the four new effect types', () => {
@@ -90,7 +92,17 @@ describe('button design picker', () => {
   })
 
   it('applies the chosen default design to newly created buttons', () => {
-    expect(buttonActions).toContain('resolveDefaultEffect')
-    expect(buttonActions).toContain('buttonDefaultEffect')
+    setActivePinia(createPinia())
+    const settings = useSettingsStore()
+    settings.buttonDefaultEffect = 'prism'
+    settings.buttonDefaultIconLoop = 'halo'
+    settings.buttonDefaultAnimation = 'echo'
+    const actions = useButtonActions()
+    actions.handlePlaceholderClick({ row: 1, col: 2 })
+    expect(actions.editingButton.value).toMatchObject({
+      position: { row: 1, col: 2 },
+      style: { animation: 'echo' },
+      layers: { effect: { type: 'prism' }, icon: { value: ['fas', 'home'], loop: 'halo' } }
+    })
   })
 })

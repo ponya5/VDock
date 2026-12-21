@@ -1,6 +1,7 @@
 import { computed, reactive } from 'vue'
 import socketClient from '@/api/socket'
 import apiClient from '@/api/client'
+import { updateNowPlaying } from './conditionalState'
 
 /**
  * Now Playing (DL-116): what the OS media flyout shows — track, artist,
@@ -22,6 +23,8 @@ export interface NowPlayingTrack {
   site?: string
   /** Present only while the app reports a position. */
   position_s?: number
+  can_seek?: boolean
+  receivedAt?: number
   /** 0/undefined means unknown — the widget hides its progress bar then. */
   duration_s?: number
   has_art: boolean
@@ -95,6 +98,7 @@ interface NowPlayingState {
 }
 
 const state = reactive<NowPlayingState>({ available: null, track: null })
+const access = reactive<{ denied: string[] }>({ denied: [] })
 let initialized = false
 
 // An <img src> can't send the Bearer header, so with the deck locked the art
@@ -117,7 +121,7 @@ function clearArt(): void {
 }
 
 async function loadArt(track: NowPlayingTrack): Promise<void> {
-  const key = `${track.ts}`
+  const key = JSON.stringify([track.source_app, track.title, track.artist, track.album])
   if (art.key === key) return
   art.key = key
   try {
@@ -137,16 +141,28 @@ async function loadArt(track: NowPlayingTrack): Promise<void> {
 }
 
 function applyTrack(payload: NowPlayingTrack | null | undefined): void {
-  state.track = payload && payload.title ? payload : null
+  state.track = payload?.title ? { ...payload, receivedAt: Date.now() } : null
   if (state.track?.has_art) void loadArt(state.track)
   else clearArt()
 }
 
+export async function seekNowPlaying(track: NowPlayingTrack, position: number): Promise<void> {
+  const { data } = await apiClient.post('/now-playing/seek', { ts: track.ts, position_s: position })
+  if (!data?.success || !Number.isFinite(data.track?.position_s)) throw new Error('Seek unconfirmed')
+  // The socket may already have delivered this seek or the next song.
+  if (state.track?.ts === track.ts) applyTrack(data.track)
+}
+
 async function syncFromBackend(): Promise<void> {
   try {
+    const before = state.track
     const response = await apiClient.get('/now-playing')
+    if (before !== state.track) return
     state.available = Boolean(response.data?.available)
+    access.denied = response.data?.access_denied ?? []
     applyTrack(response.data?.track)
+    // The transport key and rules also need this snapshot before the first change event.
+    updateNowPlaying(state.track)
   } catch (error) {
     // Keep whatever we had — a stale reading beats an empty widget.
     console.warn('Could not load now-playing state:', error)
@@ -156,9 +172,10 @@ async function syncFromBackend(): Promise<void> {
 export function initNowPlaying(): void {
   if (initialized) return
   initialized = true
-  socketClient.on('now_playing', (payload: NowPlayingTrack) => {
+  socketClient.on('now_playing', (payload: NowPlayingTrack & { access_denied?: string[] }) => {
     // The monitor only emits where SMTC works — an event implies available.
     state.available = true
+    access.denied = payload.access_denied ?? []
     applyTrack(payload)
   })
   socketClient.on('connect', () => { void syncFromBackend() })
@@ -171,5 +188,6 @@ export function useNowPlaying() {
   const playing = computed(() => Boolean(state.track?.playing))
   const available = computed(() => state.available)
   const artUrl = computed(() => (state.track?.has_art ? art.src : null))
-  return { track, playing, available, artUrl }
+  const accessDenied = computed(() => access.denied)
+  return { track, playing, available, artUrl, accessDenied }
 }

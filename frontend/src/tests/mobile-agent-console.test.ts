@@ -216,11 +216,32 @@ describe('MobileAgentConsole', () => {
     expect(wrapper.find('.mac-shortcut.highlighted').text()).toBe('Open Claude')
   })
 
+  it('deduplicates snapshots, shows the newest activity and leaves shortcuts on an approval', async () => {
+    sessionState.currentState.value = 'working'
+    sessionState.stateEntry.value = { message: 'Checking the layout', ts: 100 }
+    const wrapper = mountConsole()
+    sessionState.stateEntry.value = { message: 'Checking the layout', ts: 101 }
+    await flushPromises()
+    expect(wrapper.findAll('.focus-activity .focus-entry')).toHaveLength(1)
+    await wrapper.find('.focus-tools button[aria-label]').trigger('click')
+    sessionState.currentState.value = 'permission'
+    sessionState.stateEntry.value = { message: 'Run tests?', ts: 102 }
+    await flushPromises()
+    expect(wrapper.find('.mac-main').attributes('style')).toContain('display: none')
+    expect(wrapper.find('.asb-word').text()).toBe('Needs approval')
+    expect(wrapper.findAll('.focus-activity .focus-entry strong').map(el => el.text()))
+      .toEqual(['Run tests?', 'Checking the layout'])
+  })
+
   it('runs a state action and a shortcut', async () => {
     executeButtonAction.mockResolvedValue({ success: true })
     const wrapper = mountConsole()
     await wrapper.find('.mac-action.primary').trigger('click')
     expect(runAction).toHaveBeenCalledWith(expect.objectContaining({ id: 'cc_submit' }))
+    expect(wrapper.find('.mac-main').attributes('style')).toContain('display: none')
+    await wrapper.find('.focus-tools button[aria-label]').trigger('click')
+    expect(wrapper.find('.mac-main').attributes('style') ?? '').not.toContain('display: none')
+    expect(wrapper.find('.focus-back').exists()).toBe(true)
     await wrapper.findAll('.mac-shortcut')[1].trigger('click')
     await flushPromises()
     expect(executeButtonAction).toHaveBeenCalledWith(expect.objectContaining({ id: 'review' }))
