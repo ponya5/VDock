@@ -44,4 +44,6 @@ def test_importing_app_while_running_as_script_reuses_the_served_socketio(tmp_pa
         capture_output=True, text=True, timeout=120,
     )
     assert completed.returncode == 0, completed.stderr[-2000:]
-    assert completed.stdout.strip().splitlines()[-1] == 'same'
+    # Background threads (audio spectrum) may log to stdout after the verdict.
+    verdicts = [l for l in completed.stdout.splitlines() if l in ('same', 'different')]
+    assert verdicts == ['same']
