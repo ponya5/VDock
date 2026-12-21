@@ -185,7 +185,7 @@ test('setProfile auto-upgrades an untouched legacy Cursor scene to the current l
 
   store.setProfile(profile)
 
-  const cursorScene = store.currentProfile!.scenes.find((s) => s.name === 'Cursor')!
+  const cursorScene = store.currentProfile!.scenes.find((s) => s.name === 'Grok Build')!
   expect(cursorScene.id).toBe('scene-legacy-cursor') // id preserved
   expect(cursorScene.pages[0].grid_config).toEqual({ rows: 2, cols: 4 })
   const actionTypes = cursorScene.pages[0].buttons.map((b) => b.action?.type)
@@ -207,7 +207,7 @@ test('setProfile leaves a customised Cursor scene alone', () => {
 
   store.setProfile(profile)
 
-  const cursorScene = store.currentProfile!.scenes.find((s) => s.name === 'Cursor')!
+  const cursorScene = store.currentProfile!.scenes.find((s) => s.name === 'Grok Build')!
   const actionTypes = cursorScene.pages[0].buttons.map((b) => b.action?.type)
   expect(actionTypes).toContain('url')
   expect(actionTypes).not.toContain('cursor_new_chat')
@@ -304,4 +304,25 @@ test('the prune never runs on a profile that already carries the marker', () => 
   store.setProfile(profile)
 
   expect(store.currentProfile!.scenes.some((s) => s.id === 'scene-legacy-claude')).toBe(true)
+})
+
+test('adding an app template enables switching, and the newest copy owns the link', async () => {
+  const { setAutoSceneSwitching, useAutoSceneSwitching, setAppIntegrations, useAppIntegrations } =
+    await import('@/composables/useAppIntegrations')
+  setActivePinia(createPinia())
+  const store = useDashboardStore()
+  store.setProfile(makeProfile())
+  setAutoSceneSwitching(false)
+  setAppIntegrations([])
+  store.addScene()
+  expect(useAutoSceneSwitching().value).toBe(false)
+  const template = { ...makeProfile().scenes[0], appId: 'codex', name: 'Codex' }
+  store.addScene({ ...template, id: 'first' })
+  store.addScene({ ...template, id: 'second' })
+  expect(useAutoSceneSwitching().value).toBe(true)
+  expect(useAppIntegrations().value).toEqual([
+    expect.objectContaining({ enabled: true, sceneId: 'second', appExe: 'codex' }),
+  ])
+  setAppIntegrations([])
+  setAutoSceneSwitching(false)
 })

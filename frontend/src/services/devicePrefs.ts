@@ -15,6 +15,7 @@ export interface DevicePrefs {
   touchMode: 'auto' | 'normal' | 'touch-friendly' | 'tablet'
   layout: 'fit' | 'designed'
   keepAwake: boolean
+  sceneBackgrounds?: Record<string, string>
   tileLook?: TileLook
   tileMotion?: ButtonAnimation
 }
@@ -34,6 +35,8 @@ function read(): DevicePrefs {
       touchMode: TOUCH_MODES.includes(raw.touchMode) ? raw.touchMode : DEFAULTS.touchMode,
       layout: LAYOUTS.includes(raw.layout) ? raw.layout : DEFAULTS.layout,
       keepAwake: typeof raw.keepAwake === 'boolean' ? raw.keepAwake : DEFAULTS.keepAwake,
+      sceneBackgrounds: raw.sceneBackgrounds && typeof raw.sceneBackgrounds === 'object' && !Array.isArray(raw.sceneBackgrounds)
+        ? raw.sceneBackgrounds : undefined,
       tileLook: tileLooks.find(item => item.id === raw.tileLook)?.id,
       tileMotion: [...keyMotions, ...familiarMotions].find(([id]) => id === raw.tileMotion)?.[0],
     }

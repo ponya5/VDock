@@ -5,12 +5,12 @@
       dashboardBackgroundClass,
       `device-${layoutClass}`,
       `orient-${orientation}`,
-      { mobile: isMobileViewport, 'chrome-docked': chromeDocked, 'layout-stacked': deckLayout.stacked, 'footer-open': footerVisible },
+      { 'has-scene-footer': usesMobileChrome && !settingsStore.showHeader && !chromeDocked, mobile: isMobileViewport, 'chrome-docked': chromeDocked, 'layout-stacked': deckLayout.stacked, 'footer-open': footerVisible },
     ]"
     :style="dashboardBackgroundStyle"
   >
     <UpdateBanner />
-    <!-- Dedicated slim chrome on phones: scene rail + page steppers only.
+    <!-- Mobile host controls and scrollable scene footer.
          While the header is revealed on mobile (DL-137: the reveal FAB is
          no longer desktop-only — the 7" touch panel is a mobile viewport),
          the real DeckHeader takes this slot; its auto-hide/collapse hands
@@ -329,6 +329,7 @@ import { listenForVdockRefreshRequests } from '@/composables/useVdockRefresh'
 import { listenForUiCommands } from '@/composables/useUiCommands'
 import socketClient from '@/api/socket'
 import { confirmDialog } from '@/composables/useConfirm'
+import { useSceneBackground } from '@/composables/useSceneBackground'
 import { useMobileViewport } from '@/utils/mobileViewport'
 import { useDeviceClass } from '@/composables/useDeviceClass'
 import { useWakeOnPermission } from '@/composables/useWakeOnPermission'
@@ -515,6 +516,10 @@ function handleGlobalFocus(event: FocusEvent) {
   const target = event.target as HTMLElement
   // Inputs built for the device's own keyboard (the phone console composer)
   // would get the keypad stacked on top of it.
+  if (target?.matches('input[type="color"], input[type="range"]')) {
+    handleKeypadClose()
+    return
+  }
   if (target?.closest('[data-native-keyboard]')) return
   if (
     target &&
@@ -933,9 +938,11 @@ watch(mobileConsoleConversationKey, (conversationKey) => {
 })
 // The scene slot resolves to the user's explicit override first; absent that,
 // an app-associated scene falls back to its bundled app wallpaper.
+const { preset: deviceBackground } = useSceneBackground()
 const effectiveSceneBackground = computed(() => {
   const scene = currentScene.value
   if (!scene) return undefined
+  if (deviceBackground.value) return { type: 'preset' as const, preset: deviceBackground.value }
   if (scene.background) return scene.background
   const appDefault = appBackgroundForScene(scene, appIntegrations.value)
   return appDefault ? { type: 'image' as const, image: appDefault.image } : undefined
@@ -1204,7 +1211,7 @@ useSwipe(mainContentRef, {
       !isEditMode.value &&
       (currentProfile.value?.scenes.length ?? 0) > 1 &&
       !(e.target as HTMLElement).closest(
-        'input, textarea, select, [contenteditable="true"], .agent-target-popover, .onscreen-keypad, .slider-face, .is-hold, .agent-cat-rail, .agent-cat-chips, .agent-view-toggle'
+        'input, textarea, select, [contenteditable="true"], .agent-target-popover, .onscreen-keypad, .np-progress, .slider-face, .is-hold, .agent-cat-rail, .agent-cat-chips, .agent-view-toggle'
       )
     swipeAxisBlocked = sceneSwipeArmed
       ? scrollableAxes(e.target as HTMLElement)
@@ -1574,14 +1581,21 @@ onUnmounted(() => {
 }
 
 /* DL-147: notch / home-indicator padding. The root takes top and sides; the
-   deck host takes the bottom (the agent console pads its own). Panel and
+   footer takes the bottom when present, otherwise the deck does. Panel and
    desktop are untouched. */
 .dashboard-view:is(.device-phone, .device-tablet) {
+  --deck-left: env(safe-area-inset-left, 0px);
+  --deck-right: env(safe-area-inset-right, 0px);
   padding: env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px) 0 env(safe-area-inset-left, 0px);
 }
 
 .dashboard-view:is(.device-phone, .device-tablet) .deck-grid-host {
   padding-bottom: env(safe-area-inset-bottom, 0px);
+}
+
+.dashboard-view.has-scene-footer .deck-grid-host { padding-bottom: 0; }
+.dashboard-view:not(.has-scene-footer) .main-content {
+  --console-bottom: env(safe-area-inset-bottom, 0px);
 }
 
 /* DL-015: scene image wallpapers can carry a wordmark baked into the PNG
@@ -1779,6 +1793,20 @@ onUnmounted(() => {
 .fab-body { display: grid; gap: 3px; justify-items: center; }
 .fab-label { color: #eff5ff; font-size: .68rem; font-weight: 600; line-height: 1; }
 .fab-caret { color: #9beada; font-size: .85rem; }
+
+/* Keep the compact panel control, with a more legible reveal on desktop. */
+.dashboard-view.device-desktop:has(.header-reveal-fab) .deck-main {
+  padding-right: calc(92px + env(safe-area-inset-right, 0px));
+}
+.device-desktop .header-reveal-fab {
+  right: calc(10px + env(safe-area-inset-right, 0px));
+  width: 76px;
+  height: 68px;
+  border-radius: 17px;
+}
+.device-desktop .fab-body { gap: 6px; }
+.device-desktop .fab-label { font-size: .9375rem; }
+.device-desktop .fab-caret { font-size: 1.125rem; }
 
 .header-reveal-fab.above-footer {
   bottom: calc(max(44px, calc(56px * var(--touch-multiplier, 1))) + 10px);

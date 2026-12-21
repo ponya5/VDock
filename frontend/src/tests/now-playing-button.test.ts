@@ -155,6 +155,16 @@ describe('default Media scene', () => {
 })
 
 describe('now_playing face', () => {
+  it('explains a denied Spotify read instead of reporting silence', async () => {
+    apiGet.mockResolvedValue({
+      data: { success: true, available: true, track: null, access_denied: ['Spotify'] },
+    })
+    const wrapper = await mountFace()
+    expect(wrapper.text()).toContain('Spotify')
+    expect(wrapper.text()).toContain('Automation settings')
+    expect(wrapper.text()).not.toContain('Nothing playing')
+  })
+
   it('renders the idle state when nothing is playing', async () => {
     apiGet.mockResolvedValue({
       data: { success: true, available: true, track: null },

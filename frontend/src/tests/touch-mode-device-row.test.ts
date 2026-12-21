@@ -21,14 +21,14 @@ vi.mock('@/composables/useDeviceClass', () => ({
 
 import AppearanceButtons from '@/components/settings/panels/AppearanceButtons.vue'
 import { useDevicePrefs } from '@/services/devicePrefs'
-import { useSettingsStore } from '@/stores/settings'
+import { SETTINGS_DEFAULTS, useSettingsStore } from '@/stores/settings'
 
 const mounted: VueWrapper[] = []
 
 function mountRow() {
   const wrapper = mount(AppearanceButtons, {
     props: { animation: 'none', iconLoop: 'none', effect: 'none' },
-    global: { stubs: { DeckButton: true, ButtonDesignPicker: true, Collapse: true, FontAwesomeIcon: true } },
+    global: { stubs: { LiveKeyPreview: true, ButtonDesignPicker: true, Collapse: true, FontAwesomeIcon: true } },
     attachTo: document.body,
   })
   mounted.push(wrapper)
@@ -80,4 +80,18 @@ describe('Touch mode row', () => {
     expect(settings.touchMode).toBe('touch-friendly')
     expect(useDevicePrefs().touchMode).toBe('auto')
   })
+})
+
+it('keeps icon choices and resets in the draft and leaves bulk apply to the header', async () => {
+  const settings = useSettingsStore()
+  settings.buttonDefaultIconLoop = 'orbit'
+  const panel = mountRow()
+  await panel.setProps({ iconLoop: 'orbit' })
+  expect(panel.find('[data-testid="apply-all-btn"]').exists()).toBe(false)
+  await panel.get('[data-loop="halo"]').trigger('click')
+  expect(panel.emitted('update:iconLoop')?.slice(-1)[0]).toEqual(['halo'])
+  await panel.setProps({ iconLoop: 'halo' })
+  await panel.get('#icon-motion .setting-reset').trigger('click')
+  expect(panel.emitted('update:iconLoop')?.slice(-1)[0]).toEqual([SETTINGS_DEFAULTS.buttonDefaultIconLoop])
+  expect(settings.buttonDefaultIconLoop).toBe('orbit')
 })

@@ -52,7 +52,10 @@ describe('safe-area padding', () => {
   })
 
   it('does not double-pad surfaces that already handle the inset themselves', () => {
-    expect(read('components/MobileAgentConsole.vue')).toContain('env(safe-area-inset-bottom')
+    expect(read('components/MobileDeckChrome.vue')).toMatch(/\.mc-footer\s*\{[^}]*env\(safe-area-inset-bottom/)
+    expect(dashboard).toContain('.dashboard-view.has-scene-footer .deck-grid-host { padding-bottom: 0; }')
+    expect(dashboard).toContain('--console-bottom: env(safe-area-inset-bottom')
+    expect(read('components/MobileAgentConsole.vue')).toContain('var(--console-bottom, 0px)')
     expect(dashboard).not.toMatch(/\.device-phone[^{]*\.mobile-agent-console/)
   })
 })

@@ -89,13 +89,13 @@
               :disabled="applyingButtonBehaviour || !buttonPageDirty"
               @click="applyButtonDefaults"
             >
-              <FontAwesomeIcon :icon="['fas', 'check']" /> Apply
+              <FontAwesomeIcon :icon="['fas', 'check']" /> Set default
             </button>
             <button
               type="button"
               class="btn sm"
               data-testid="apply-all-topbar-btn"
-              title="Save and rewrite the look of every existing key"
+              title="Save as the default and update every existing key across all scenes and the docked sidebar"
               :disabled="applyingButtonBehaviour"
               @click="applyButtonBehaviourToAll"
             >
@@ -118,9 +118,6 @@
           </button>
         </div>
       </header>
-      <p v-if="isButtonsPage && buttonPageDirty" class="draft-notice" role="status">
-        Apply sets defaults for new keys. Apply to all keys also replaces existing designs, press animations and icon loops.
-      </p>
 
         <div v-if="activeSection.pages.length > 1" class="subtab-bar" role="tablist" :aria-label="`${topbarMeta.title} sections`">
           <button
@@ -402,7 +399,7 @@ function resetAppearanceSection() {
 
 const applyingButtonBehaviour = ref(false)
 
-// "Apply" — commits the draft as the default for NEW keys only and refreshes
+// "Set default" commits the draft as the default for NEW keys only and refreshes
 // the deck; existing keys keep their look (that is "Apply to all keys").
 async function applyButtonDefaults() {
   settingsStore.buttonDefaultAnimation = previewAnimation.value
@@ -412,11 +409,7 @@ async function applyButtonDefaults() {
 }
 let defaultsBeforeApply: { animation: string; iconLoop: string; effect: string } | null = null
 
-// "Save & Apply to all keys" — commits the draft (preview refs) as the
-// persisted defaults AND rewrites every existing key (DL-031 follow-up:
-// the draft-only path looked identical to a real apply, so picks
-// never reached the deck). The dirty-watch toast states the per-key
-// customisation cost.
+// The bulk action also saves defaults for new keys.
 async function applyButtonBehaviourToAll() {
   applyingButtonBehaviour.value = true
   try {
@@ -549,7 +542,6 @@ const panelBindings = computed<Record<string, Record<string, unknown>>>(() => ({
     effect: previewEffect.value,
     'onUpdate:effect': (v: string) => { previewEffect.value = v },
     busy: applyingButtonBehaviour.value,
-    'onApply-all': applyButtonBehaviourToAll,
     'onUndo-all': undoApplyToAllKeys,
     'onReset-all': resetAllKeysToDefault,
   },

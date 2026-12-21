@@ -11,7 +11,7 @@
 }
 @media (prefers-reduced-motion: no-preference) {
   .key-feedback:not([data-motion="quiet"]) {
-    animation: key-trace 380ms ease-out;
+    animation: key-trace 440ms cubic-bezier(.2,.7,.3,1);
   }
   .key-feedback[data-motion="sheen"] {
     background: linear-gradient(112deg, transparent 23%, var(--beam) 45%, #fff8 48%, transparent 59%);
@@ -73,9 +73,19 @@
   12% { opacity: 1; box-shadow: inset 0 0 0 2px var(--light), inset 0 0 22px var(--beam); }
   100% { opacity: 0; box-shadow: inset 0 0 0 1px transparent; }
 }
-@keyframes key-glint { from { transform: translateX(-80%); } 30% { opacity: .85; } to { transform: translateX(80%); } }
+@keyframes key-glint {
+  from { transform: translateX(-85%); }
+  32% { opacity: .8; }
+  64% { opacity: .45; }
+  to { opacity: 0; transform: translateX(85%); }
+}
 @keyframes key-scan { from { opacity: .85; transform: translateY(-60%); } to { transform: translateY(60%); } }
-@keyframes key-ripple { from { transform: scale(.15); opacity: .94; } to { transform: scale(1.45); } }
+@keyframes key-ripple {
+  from { transform: scale(.1); opacity: 0; }
+  14% { opacity: .88; }
+  58% { opacity: .36; }
+  to { transform: scale(1.45); opacity: 0; }
+}
 @keyframes key-flare { from { transform: scale(.45); opacity: .96; } to { transform: scale(2); } }
 @keyframes key-split { from { opacity: 1; transform: scaleX(.08); } to { transform: scaleX(2); } }
 @keyframes key-rotate { from { opacity: .85; transform: rotate(-90deg) scale(1.6); } to { transform: rotate(270deg) scale(1.6); } }
@@ -141,10 +151,10 @@
 .deck-grid .button-placeholder.is-edit-mode:hover { background: #4a9a9929; border-color: #92f1da; }
 
 /* Scene tabs stay in their measured boxes, including the active glider. */
-#app:not(.theme-day) :is(.mc-scene-rail, .pill-container) {
+#app:not(.theme-day) .pill-container {
   background: #0d1322cc; border-color: #c7d6ff29; box-shadow: inset 0 1px #ffffff0c;
 }
-#app :is(.mobile-chrome .mc-glider,.glass-pill-scene-selector .glider) {
+#app .glass-pill-scene-selector .glider {
   background: linear-gradient(145deg, #435988, #394872 64%, #354165);
   box-shadow: inset 0 1px #d6dfff4f, inset 0 0 0 1px #d4dbff30, 0 2px 8px #060f2345;
 }
@@ -160,20 +170,12 @@
 #app .mobile-agent-console .mac-action:not(.primary,.danger) { box-shadow: inset 0 1px #ffffff18, 0 3px 10px #0002; }
 #app .mobile-agent-console .mac-action { transition: filter 130ms ease, box-shadow 130ms ease; }
 #app .mobile-agent-console .mac-action:active { filter: brightness(1.25); box-shadow: inset 0 2px 8px #0005; }
-#app :is(.mobile-chrome button,.deck-header button,.settings-app button,.button-editor button):focus-visible {
+#app :is(.mobile-chrome button,.mc-footer button,.deck-header button,.settings-app button,.button-editor button):focus-visible {
   outline: 2px solid #85dfd5; outline-offset: -2px;
 }
 
 /* Contrast stays local to the console so wallpapers stay visible in open cells. */
-#app:not(.theme-day) .mobile-agent-console .mac-side > .agent-status-banner:not(.state-permission) {
-  background:
-    radial-gradient(ellipse at 92% 0, color-mix(in srgb, var(--mac-brand, #89a6fa) 23%, transparent), transparent 74%),
-    linear-gradient(135deg, var(--asb-fill), transparent), #111a2bf0;
-  border-color: color-mix(in srgb, var(--asb-edge) 54%, #54637a);
-  box-shadow: inset 0 1px #ffffff24, 0 4px 12px #070a1036;
-}
-#app:not(.theme-day) .mobile-agent-console.state-offline .asb-word { color: #d5e0f2; }
-#app:not(.theme-day) .mobile-agent-console :is(.mac-recap, .mac-shortcut, .mac-action:not(.primary,.danger), .mac-link, .agent-view-toggle, .acr-item:not(.selected)) {
+#app:not(.theme-day) .mobile-agent-console :is(.mac-shortcut, .mac-link, .agent-view-toggle, .acr-item:not(.selected)) {
   background: linear-gradient(145deg, #ffffff0e, transparent), #131c2ee8;
   color: #ebf3ff; border-color: #b2c7ff47;
   box-shadow: inset 0 1px #ffffff19, 0 3px 9px #0002;

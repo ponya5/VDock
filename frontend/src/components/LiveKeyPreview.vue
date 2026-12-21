@@ -7,9 +7,11 @@
     </div>
     <div class="preview-description">
       <strong aria-live="polite">{{ name }} · {{ motionName(animation) }}</strong>
+      <span v-if="button.layers?.icon?.loop">Icon · {{ iconMotionName(button.layers.icon.loop) }}</span>
+      <span v-if="button.layers?.highlight" class="preview-highlight">{{ button.layers.highlight.mode }} highlight</span>
       <span v-if="!settings.animationsEnabled">Animations off in Settings</span>
       <span v-else-if="reduced">Reduced motion enabled</span>
-      <span v-else-if="animation === 'quiet'">Still · No press effect</span>
+      <span v-else-if="animation === 'quiet' && !button.layers?.icon?.loop">Still · No press effect</span>
       <button v-else type="button" @click="play"><FontAwesomeIcon :icon="['fas','rotate-right']" /> Replay</button>
       <slot />
     </div>
@@ -22,6 +24,7 @@ import { FontAwesomeIcon } from '@fortawesome/vue-fontawesome'
 import DeckButton from './DeckButton.vue'
 import { useSettingsStore } from '@/stores/settings'
 import { mobileTileMotion, mobileTileLook } from '@/utils/tileLook'
+import { iconMotionName } from '@/utils/iconMotion'
 import { motionName, pressMotion } from '@/utils/keyMotion'
 import { resolveButtonVisual } from '@/utils/buttonVisual'
 import type { Button } from '@/types'
@@ -51,7 +54,7 @@ const sample = computed<Button>(() => {
     action: { type: 'cross_platform', config: { action: key.action?.type === 'cross_platform' ? key.action.config?.action : 'preview' } }
   }
 })
-function play() { keyFace.value?.replayFeedback() }
+function play() { keyFace.value?.replayPreview() }
 watch([() => props.replay, finish, animation, () => props.button.layers?.icon?.loop], play, { flush: 'post' })
 </script>
 
@@ -60,6 +63,7 @@ watch([() => props.replay, finish, animation, () => props.button.layers?.icon?.l
 .preview-key-face { width: var(--sample-w,100px); height: var(--sample-h,90px); position: relative; flex: none; }
 .preview-key-face :deep(.deck-button) { width: 100% !important; height: 100% !important; min-width: 0; min-height: 0; margin: 0; }
 .replay-hit { position: absolute; inset: 0; width: 100%; height: 100%; padding: 0; border: none; border-radius: 16px; background: transparent; cursor: pointer; }
+.preview-highlight::first-letter { text-transform: uppercase; }
 .preview-description { flex: 0 1 144px; display: flex; align-items: flex-start; flex-direction: column; gap: 3px; min-width: 0; font-size: .87rem; line-height: 1.24; overflow-wrap: anywhere; }
 .preview-description span { color: #c6d3e6; font-size: .8rem; }
 .preview-description button { display: flex; align-items: center; gap: 7px; background: transparent; color: #96f3db; padding: 0 5px; font: inherit; border: 0; min-height: 44px; cursor: pointer; }

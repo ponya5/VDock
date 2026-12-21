@@ -85,3 +85,23 @@ describe('autoSceneSwitcher', () => {
     expect(onSwitch).toHaveBeenCalledWith('scene-spotify', 'spotify.exe')
   })
 })
+
+it('distinguishes Codex and chat on the shared desktop host and remembers a manual choice', async () => {
+  const onSwitch = vi.fn()
+  await autoSceneSwitcher.disable()
+  autoSceneSwitcher.initialize(['chatgpt', 'codex'].map(appExe => ({
+    appExe, appName: appExe, enabled: true, autoCreateScene: false, sceneId: appExe + '-scene',
+  })))
+  autoSceneSwitcher.onSceneSwitch(onSwitch)
+  await autoSceneSwitcher.enable()
+  const shared = { exe: 'ChatGPT.app', bundle_id: 'com.openai.codex' }
+  appChangeHandler?.({ ...shared, view_id: 'codex' } as FakeApp)
+  expect(onSwitch).toHaveBeenLastCalledWith('codex-scene', shared.exe)
+  appChangeHandler?.({ ...shared, view_id: 'chatgpt' } as FakeApp)
+  expect(onSwitch).toHaveBeenLastCalledWith('chatgpt-scene', shared.exe)
+  autoSceneSwitcher.rememberDesktopScene('codex-scene')
+  appChangeHandler?.(shared)
+  expect(onSwitch).toHaveBeenLastCalledWith('codex-scene', shared.exe)
+  autoSceneSwitcher.offSceneSwitch(onSwitch)
+  await autoSceneSwitcher.disable()
+})

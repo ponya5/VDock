@@ -35,9 +35,10 @@ const url = (u: string) => ({ type: "url", config: { url: u } })
 // supply since install locations vary per machine.
 const prog = (program: string) => ({ type: "cross_platform", config: { action: "open_app", path: program } })
 const aiAssistants: AppTemplate[] = [
-  { id: "chatgpt", name: "ChatGPT", description: "OpenAI ChatGPT shortcuts", icon: ["fas","robot"], logo: "/logos/openai.png", color: "#10a37f", buttons: [
-    { label: "New Chat", icon: ["fas","plus"], action: hk(["ctrl","shift","o"]), tooltip: "Start a new conversation" },
-    { label: "Search", icon: ["fas","magnifying-glass"], action: hk(["ctrl","k"]), tooltip: "Search chats" },
+  { id: "chatgpt", name: "ChatGPT", description: "Desktop chat, search and web shortcuts", icon: ["fas","robot"], logo: "/logos/openai.png", color: "#10a37f", buttons: [
+    { label: "ChatGPT Desktop", icon: ["fas","desktop"], action: prog("ChatGPT"), tooltip: "Open the ChatGPT desktop app" },
+    { label: "New Chat", icon: ["fas","plus"], action: hk(["mod","shift","o"]), tooltip: "Start a new conversation" },
+    { label: "Search", icon: ["fas","magnifying-glass"], action: hk(["mod","k"]), tooltip: "Search chats" },
     { label: "Open ChatGPT", icon: ["fas","arrow-up-right-from-square"], action: url("https://chat.openai.com"), tooltip: "Open in browser" },
     { label: "GPT-4o", icon: ["fas","brain"], action: url("https://chat.openai.com/?model=gpt-4o"), tooltip: "Open GPT-4o" },
     { label: "DALL-E", icon: ["fas","image"], action: url("https://chat.openai.com/?model=dall-e-3"), tooltip: "Open image generation" },
@@ -128,7 +129,7 @@ const aiCoding: AppTemplate[] = [
     { label: "Quick Open", icon: ["fas","magnifying-glass"], action: { type: "antigravity_quick_open", config: {} }, tooltip: "Jump to a file (Ctrl+P)" },
     { label: "Open Antigravity", icon: ["fas","window-maximize"], action: prog("antigravity"), tooltip: "Launch the Antigravity app" },
   ]},
-  { id: "cursor", name: "Grok Build", description: "Grok Build AI editor agent controls", icon: ["fas","i-cursor"], logo: "/logos/cursor.png", color: "#000000", buttons: [
+  { id: "cursor", name: "Grok Build", description: "Grok Build AI editor agent controls", icon: ["fas","i-cursor"], logo: "/logos/grok-build.png", color: "#000000", buttons: [
     // Live controls: keystrokes into the focused Cursor window.
     { label: "New Agent", icon: ["fas","paper-plane"], action: { type: "cursor_prompt", config: {} }, tooltip: "New agent chat + prompt (Ctrl+Shift+L)", category: "session" },
     { label: "Continue", icon: ["fas","forward"], action: { type: "cursor_followup", config: { text: "continue" } }, tooltip: "Type \"continue\" and send it" },
@@ -202,7 +203,7 @@ const aiCoding: AppTemplate[] = [
     { label: "Docs", icon: ["fas","book-open"], action: url("https://kilo.ai/docs"), tooltip: "Kilo Code documentation" },
     { label: "Settings", icon: ["fas","gear"], action: hk(["mod",","]), tooltip: "Open settings" },
   ]},
-  { id: "codex", name: "Codex", description: "OpenAI Codex CLI shortcuts", icon: ["fas","terminal"], logo: "/logos/codex-color.png", color: "#10a37f", buttons: [
+  { id: "codex", name: "Codex", description: "Codex agent status and CLI controls for coding sessions", icon: ["fas","terminal"], logo: "/logos/codex-color.png", color: "#10a37f", buttons: [
     { label: "Interrupt", icon: ["fas","hand"], action: { type: "codex_interrupt", config: {} }, tooltip: "Stop the current turn (Esc)" },
     { label: "Continue", icon: ["fas","forward"], action: { type: "codex_prompt", config: { text: "continue" } }, tooltip: "Type \"continue\" and send it" },
     { label: "Submit", icon: ["fas","paper-plane"], action: { type: "codex_submit", config: {} }, tooltip: "Send the typed prompt (Enter)" },

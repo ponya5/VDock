@@ -59,6 +59,16 @@ describe('Claude in Cursor → Claude scene', () => {
     expect(fetchSessions).toHaveBeenCalledWith('claude')
   })
 
+  it.each(['Cursor.app', 'Cursor.exe', 'Grok Build.app', 'Grok Build.exe'])('uses the live Claude process in %s before hooks report', async exe => {
+    fetchSessions.mockResolvedValue({ sessions: [session({ host: 'Grok Build', state: null, prompted: false })] })
+    appChangeHandler?.({ exe })
+    await flush()
+    expect(onSwitch).toHaveBeenLastCalledWith('scene-claude', exe)
+    fetchSessions.mockResolvedValue({ sessions: [session({ host: 'Terminal', state: null })] })
+    await vi.advanceTimersByTimeAsync(3000)
+    expect(onSwitch).toHaveBeenLastCalledWith('scene-cursor', exe)
+  })
+
   it('keeps the Cursor scene with no session, or a session hosted elsewhere', async () => {
     appChangeHandler?.({ exe: 'Cursor' })
     await flush()
@@ -68,6 +78,19 @@ describe('Claude in Cursor → Claude scene', () => {
     appChangeHandler?.({ exe: 'Cursor' })
     await flush()
     expect(onSwitch).toHaveBeenLastCalledWith('scene-cursor', 'Cursor')
+  })
+
+  it('distinguishes a Terminal CLI from the Claude desktop scene', async () => {
+    autoSceneSwitcher.updateIntegrations([...integrations, {
+      appExe: 'claude-cowork', appName: 'Claude Cowork', sceneId: 'cowork', enabled: true, autoCreateScene: false,
+    }])
+    fetchSessions.mockResolvedValue({ sessions: [session({ host: 'Terminal' })] })
+    appChangeHandler?.({ exe: 'Terminal.app' })
+    await flush()
+    expect(onSwitch).toHaveBeenLastCalledWith('scene-claude', 'Terminal.app')
+    appChangeHandler?.({ exe: 'Claude.app' })
+    await flush()
+    expect(onSwitch).toHaveBeenLastCalledWith('cowork', 'Claude.app')
   })
 
   it('ignores an unprompted idle session (freshly launched, nothing asked)', async () => {

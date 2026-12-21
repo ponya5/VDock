@@ -6,7 +6,7 @@ import { useProfilesStore } from '@/stores/profiles'
 import { useNotificationsStore } from '@/stores/notifications'
 import { useActionCatalogStore } from '@/stores/actionCatalog'
 import { useButtonStateStore } from '@/stores/buttonState'
-import type { Button, ActionResult, IconLoop, EffectType } from '@/types'
+import type { Button, ActionResult } from '@/types'
 import { presetRegistry, presetToButton } from '@/data/presets'
 import { confirmDialog } from '@/composables/useConfirm'
 import { codeActionRisk } from '@/utils/codeActionRisk'
@@ -33,18 +33,6 @@ export function useButtonActions() {
 
   const actionResult = ref<ActionResult | null>(null)
   let actionResultTimeout: ReturnType<typeof setTimeout> | null = null
-
-  /** The app-wide default icon animation for newly created buttons, or undefined for none. */
-  function resolveDefaultIconLoop(): IconLoop | undefined {
-    const loop = settingsStore.buttonDefaultIconLoop
-    return loop && loop !== 'none' ? (loop as IconLoop) : undefined
-  }
-
-  /** The app-wide default button design for newly created buttons, or undefined for Classic. */
-  function resolveDefaultEffect(): { type: EffectType; tint: 'brand' } | undefined {
-    const fx = settingsStore.buttonDefaultEffect
-    return fx && fx !== 'none' ? { type: fx as EffectType, tint: 'brand' } : undefined
-  }
 
   /** Opens Settings -> Apps & scenes -> Scene templates, where each app card has Browse / Detect for its location. */
   async function openAppLocationSettings() {
@@ -372,8 +360,7 @@ export function useButtonActions() {
           textColor: '#ffffff'
         },
         layers: {
-          icon: { type: 'fontawesome', value: ['fas', 'home'], loop: resolveDefaultIconLoop() },
-          ...(resolveDefaultEffect() ? { effect: resolveDefaultEffect() } : {})
+          icon: { type: 'fontawesome', value: ['fas', 'home'] }
         },
         enabled: true
       }
@@ -398,8 +385,7 @@ export function useButtonActions() {
         textColor: '#ffffff'
       },
       layers: {
-        icon: { type: 'fontawesome', value: ['fas', 'star'], loop: resolveDefaultIconLoop() },
-        ...(resolveDefaultEffect() ? { effect: resolveDefaultEffect() } : {})
+        icon: { type: 'fontawesome', value: ['fas', 'star'] }
       },
       tooltip: '',
       enabled: true

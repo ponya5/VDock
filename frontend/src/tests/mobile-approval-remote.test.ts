@@ -35,6 +35,7 @@ vi.mock('@/services/appDetection', () => ({
   loadProfileMaps: vi.fn(),
   sceneAppIsLive: () => false,
   sceneLogo: () => null,
+  sceneAppProfile: () => null,
 }))
 vi.mock('@/composables/useElectron', () => ({
   useElectron: () => ({
@@ -133,7 +134,20 @@ describe('phone overflow menu', () => {
     await wrapper.find('.mc-more-btn').trigger('click')
     await wrapper.find('[data-testid="mc-menu-mission"]').trigger('click')
     expect(missionControlOpen.value).toBe(true)
-    expect(wrapper.find('.mc-menu').exists()).toBe(false)
+    expect(wrapper.find('.mc-menu').isVisible()).toBe(false)
+  })
+
+  it('keeps labels for large decks and selects the last scene by ID after a reorder', async () => {
+    const scenes = Array.from({ length: 24 }, (_, i) => ({ name: 'App ' + i, id: 'scene-' + i }))
+    const wrapper = mountChrome({ scenes })
+    await flushPromises()
+    const rail = wrapper.find('.mc-footer [role="radiogroup"]')
+    expect(rail.findAll('.mc-seg-label').map(el => el.text())).toEqual(scenes.map(s => s.name))
+    await rail.trigger('keydown', { key: 'ArrowLeft' })
+    expect(wrapper.emitted('setScene')?.[0]).toEqual(['scene-23'])
+    await wrapper.setProps({ scenes: [...scenes].reverse() })
+    await wrapper.findAll('.mc-seg')[23].trigger('click')
+    expect(wrapper.emitted('setScene')?.[1]).toEqual(['scene-0'])
   })
 
   it('offers local tile styles without desktop editing or exit on phones', async () => {

@@ -1,3 +1,4 @@
+import { exeKey } from '@/utils/appExe'
 // Reactive mirror of the `appIntegrations` localStorage blob.
 //
 // Settings owns the list (which running app maps to which scene), but the
@@ -61,4 +62,22 @@ export function useAutoSceneSwitching(): Ref<boolean> {
 export function setAutoSceneSwitching(value: boolean): void {
   autoSceneSwitching.value = value
   localStorage.setItem(AUTO_SWITCH_KEY, String(value))
+}
+
+/**
+ * Point every integration for this app (any exe spelling: 'Spotify.app',
+ * 'spotify') at `sceneId`, adding one when there is none, and turn auto scene
+ * switching on: the caller just asked for the app to switch scenes (DL-170).
+ */
+export function linkAppScene(appExe: string, appName: string, sceneId: string): void {
+  const key = exeKey(appExe)
+  let found = false
+  const next = useAppIntegrations().value.map(i => {
+    if (exeKey(i.appExe) !== key) return i
+    found = true
+    return { ...i, sceneId, enabled: true }
+  })
+  if (!found) next.push({ appExe, appName, enabled: true, sceneId, autoCreateScene: false })
+  setAppIntegrations(next)
+  if (sceneId) setAutoSceneSwitching(true)
 }

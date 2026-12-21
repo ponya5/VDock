@@ -71,8 +71,8 @@ _spawn: Callable[..., Any] = _default_spawn
 _started = False
 _lock = threading.Lock()
 
-# Last emitted payload (may be the "nothing plays" one) and the cached art's
-# content-type — read by the route, written only on the poll thread.
+# Serialize player reads and writes without blocking snapshot readers.
+_transport_lock = threading.Lock()
 _state_lock = threading.Lock()
 _latest: Optional[Dict[str, Any]] = None
 _art_mime: Optional[str] = None
@@ -151,9 +151,9 @@ def art_mime() -> str:
 
 def _poll_state(interval: float = POLL_INTERVAL_SECONDS) -> Dict[str, Any]:
     """Mutable cursor for the poll loop: last emitted key, last track
-    identity (drives once-per-track art extraction + site detection), last
-    position (seek detection) and the last logged error (log throttling)."""
-    return {'emit_key': None, 'track_key': _EMPTY_TRACK_KEY, 'position': None,
+    identity (drives once-per-track art extraction + site detection)
+    and the last logged error (log throttling)."""
+    return {'emit_key': None, 'track_key': _EMPTY_TRACK_KEY,
             'interval': interval, 'error': None, 'site': ''}
 
 
@@ -172,6 +172,11 @@ def _loop(interval: float) -> None:
 
 
 def _poll_once(state: Dict[str, Any]) -> None:
+    with _transport_lock:
+        _poll_locked(state)
+
+
+def _poll_locked(state: Dict[str, Any]) -> None:
     """One poll tick: fetch, emit on change, maintain the art cache.
 
     Fetch failures keep the previous state and emit nothing — matching
@@ -189,18 +194,20 @@ def _poll_once(state: Dict[str, Any]) -> None:
     state['error'] = None
 
     position = payload.get('position_s')
-    seeked = bool(
-        payload.get('playing')
-        and position is not None
-        and state['position'] is not None
-        and abs(position - state['position'] - state['interval'])
-            > SEEK_TOLERANCE_SECONDS
-    )
-    if position is not None:
-        state['position'] = position
-
-    if emit_key == state['emit_key'] and not seeked:
-        return
+    previous = snapshot() or {}
+    last = previous.get('position_s')
+    playing = payload.get('playing')
+    if (emit_key == state['emit_key']
+            and payload.get('can_seek') == previous.get('can_seek')
+            and payload.get('duration_s') == previous.get('duration_s')
+            and (last is None) == (position is None)):
+        drift = position - last if position is not None else 0
+        if abs(drift - (state['interval'] if playing else 0)) <= (SEEK_TOLERANCE_SECONDS if playing else 0.25):
+            # Fresh position for reconnects, stable revision for pending drags.
+            if position is not None:
+                with _state_lock:
+                    _latest = {**previous, 'position_s': position}
+            return
     state['emit_key'] = emit_key
     new_track_key = _track_key(payload)
     if new_track_key != state['track_key']:
@@ -215,7 +222,11 @@ def _poll_once(state: Dict[str, Any]) -> None:
     # The payload reflects the file on disk, not the fetch's hope — a
     # thumbnail that failed extraction must not claim has_art.
     payload['has_art'] = art_path().is_file()
+    _publish(payload)
 
+
+def _publish(payload: Dict[str, Any]) -> None:
+    global _latest
     with _state_lock:
         _latest = payload
     if _emit is not None:
@@ -382,6 +393,7 @@ async def _fetch_async(
 
     # Missing playback info means "not playing" — never a fatal read.
     playing = False
+    info = None
     try:
         info = session.get_playback_info()
         playing = getattr(info, 'playback_status', None) == \
@@ -406,6 +418,8 @@ async def _fetch_async(
         'artist': artist,
         'album': album,
         'source_app': source_app,
+        'can_seek': bool(duration_s > 0 and position_s is not None and
+                         getattr(getattr(info, 'controls', None), 'is_playback_position_enabled', False)),
         'has_art': thumbnail is not None,  # refined to disk truth on emit
         'ts': time.time(),
     }
@@ -430,7 +444,12 @@ tell application "Spotify"
     set playerState to player state as text
     if playerState is "stopped" then return "stopped"
     set t to current track
-    return playerState & sep & (name of t) & sep & (artist of t) & sep & (album of t) & sep & ((duration of t) as text) & sep & ((player position) as text) & sep & (artwork url of t)
+    set coverURL to ""
+    try
+        set coverURL to artwork url of t
+        if coverURL is missing value then set coverURL to ""
+    end try
+    return playerState & sep & (name of t) & sep & (artist of t) & sep & (album of t) & sep & ((duration of t) as text) & sep & ((player position) as text) & sep & coverURL
 end tell"""),
     ('Music', """set sep to character id 31
 tell application "Music"
@@ -497,20 +516,108 @@ def _fetch_macos(
 ) -> Tuple[Tuple[Any, ...], Dict[str, Any], Any]:
     """Spotify or Music, whichever is playing (Spotify first when both are
     merely paused). Spotify Connect playback (a TV) is reported too."""
-    tracks = [t for t in (_read_macos_player(n, sc) for n, sc in _MACOS_PLAYERS) if t]
-    tracks.sort(key=lambda t: not t['playing'])
-    if not tracks:
+    # Apple Events authorization is per player. A refusal or timeout from
+    # Music must never discard a successful Spotify read (or vice versa).
+    track = None
+    denied = []
+    failure = None
+    for name, script in _MACOS_PLAYERS:
+        try:
+            candidate = _read_macos_player(name, script)
+        except (OSError, subprocess.SubprocessError, RuntimeError) as exc:
+            if '(-1743)' in str(exc):
+                denied.append(name)
+            else:
+                failure = exc
+            continue
+        if candidate and (track is None or candidate['playing']):
+            track = candidate
+            if track['playing']:
+                break
+
+    if track is None:
+        if failure is not None:
+            raise failure  # _poll_once retains the prior snapshot on transient errors
+        if denied:
+            payload = _empty_payload()
+            payload['access_denied'] = denied
+            return ('access_denied', *denied), payload, None
         return ('', '', '', '', False), _empty_payload(), None
-    track = tracks[0]
     art_url = track.pop('art_url')
     track_key = (track['title'], track['artist'], track['album'], track['source_app'])
     art: Any = ART_UNCHANGED
     if track_key != previous_track_key:
         art = _download_art(art_url) if art_url else None
     payload: Dict[str, Any] = {**track, 'has_art': bool(art_url), 'ts': time.time()}
+    payload['can_seek'] = payload['duration_s'] > 0
     if not payload['duration_s']:
         payload.pop('duration_s')
     return (*track_key, track['playing']), payload, art
+
+
+def seek(position: float, revision: float) -> Optional[Dict[str, Any]]:
+    """Only publish a position observed on the same track after a seek."""
+    with _transport_lock:
+        track = snapshot()
+        if (not track or not track.get('can_seek') or track.get('ts') != revision
+                or not 0 <= position <= track.get('duration_s', 0)):
+            return None
+        if sys.platform == 'darwin':
+            actual = _seek_macos(track, position)
+        elif sys.platform == 'win32':
+            actual = _run_on_worker_loop(asyncio.wait_for(_seek_windows(track, position), 4))
+        else:
+            return None
+        if actual is None:
+            return None
+        updated = {**track, 'position_s': actual, 'ts': time.time()}
+        _publish(updated)
+        return updated
+
+
+def _seek_macos(track: Dict[str, Any], position: float) -> Optional[float]:
+    for name, script in _MACOS_PLAYERS:
+        if name != track['source_app']:
+            continue
+        if _track_key(_read_macos_player(name, script) or {}) != _track_key(track):
+            return None
+        # Both the application name and script come from the fixed player list.
+        command = (f'if application "{name}" is running then\n'
+                   f'    tell application "{name}" to set player position to {position:.3f}\n'
+                   'end if')
+        subprocess.run(['osascript', '-e', command], capture_output=True, check=True, timeout=4)
+        for delay in (0, 0.15, 0.35):
+            time.sleep(delay)
+            result = _read_macos_player(name, script) or {}
+            if _track_key(result) != _track_key(track):
+                return None
+            if abs(result['position_s'] - position) <= 1:
+                return result['position_s']
+    return None
+
+
+async def _seek_windows(track: Dict[str, Any], position: float) -> Optional[float]:
+    manager_cls, _, _ = _import_smtc()
+    manager = await manager_cls.request_async()
+    session = manager.get_current_session()
+    if session is None or not session.get_playback_info().controls.is_playback_position_enabled:
+        return None
+
+    async def same_track() -> bool:
+        props = await session.try_get_media_properties_async()
+        return (props.title or '', props.artist or '', props.album_title or '',
+                session.source_app_user_model_id) == _track_key(track)
+
+    if not await same_track():
+        return None
+    if not await session.try_change_playback_position_async(round(position * 10_000_000)):
+        return None
+    for delay in (0, 0.15, 0.35, 0.5):
+        await asyncio.sleep(delay)
+        actual, _ = _timeline(session)
+        if actual is not None and abs(actual - position) <= 1 and await same_track():
+            return actual
+    return None
 
 
 def _empty_payload() -> Dict[str, Any]:
@@ -627,8 +734,8 @@ def _timeline(session: Any) -> Tuple[Optional[float], float]:
         if timeline is None:
             return None, 0.0
         duration_s = _timespan_seconds(getattr(timeline, 'end_time', None))
-        position = _timespan_seconds(getattr(timeline, 'position', None))
-        return (position if position > 0 else None), duration_s
+        position = getattr(timeline, 'position', None)
+        return (_timespan_seconds(position) if position is not None else None), duration_s
     except Exception:
         return None, 0.0
 

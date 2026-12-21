@@ -25,7 +25,9 @@
 
 /* --- Phone chrome ----------------------------------------------------------- */
 #app.theme-day .mobile-chrome { border-bottom-color: rgba(15, 23, 42, 0.1); }
-#app.theme-day .mc-scene-rail { background: rgba(255, 255, 255, 0.78); border-color: rgba(15, 23, 42, 0.14); }
+#app.theme-day :is(.mc-footer, .mobile-chrome) { background: #f7f9ffed; color: #172438; }
+#app.theme-day .mc-host span { color: #08674f; }
+#app.theme-day .mc-attention { color: #805308; background: #fff1d5; }
 #app.theme-day .mc-seg { color: #334155; }
 #app.theme-day .mc-seg.is-active { color: #fff; }
 #app.theme-day .mc-fullscreen-btn,

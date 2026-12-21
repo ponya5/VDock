@@ -366,3 +366,86 @@ def test_site_is_stamped_once_per_track(monkeypatch, emitted):
     assert calls['n'] == 2          # once per track, not per emit
     assert emitted[0][1]['site'] == 'youtube'
     assert emitted[1][1]['site'] == 'youtube'
+
+
+def test_route_passes_player_denial_without_a_phantom_track(client, monkeypatch):
+    monkeypatch.setattr(now_playing, '_available_cache', True)
+    monkeypatch.setattr(now_playing, '_latest', dict(_empty_payload(), access_denied=['Spotify']))
+    data = client.get('/api/now-playing').get_json()
+    assert data['track'] is None and data['access_denied'] == ['Spotify']
+
+
+def test_seek_confirms_paused_position_and_rejects_stale_drag(client, monkeypatch, emitted):
+    from types import SimpleNamespace
+    track = _track_payload(source_app='Spotify', playing=False, can_seek=True)
+    monkeypatch.setattr(now_playing, '_latest', track)
+    monkeypatch.setattr(now_playing, 'sys', SimpleNamespace(platform='darwin'))
+    positions = iter([10, 64.25])
+    monkeypatch.setattr(now_playing, '_read_macos_player', lambda *_: dict(track, position_s=next(positions)))
+    commands = []
+    monkeypatch.setattr(now_playing.subprocess, 'run', lambda cmd, **kw: commands.append(cmd))
+    data = dict(position_s=64, ts=track['ts'])
+    response = client.post('/api/now-playing/seek', json=data)
+    assert response.status_code == 200
+    result = response.get_json()['track']
+    assert result['position_s'] == 64.25 and not result['playing']
+    assert emitted == [('now_playing', result)]
+    assert client.get('/api/now-playing').get_json()['track'] == result
+    assert client.post('/api/now-playing/seek', json=data).status_code == 409
+    assert len(commands) == 1 and 'set player position to 64.000' in commands[0][-1]
+
+
+@pytest.mark.parametrize('value', [None, True, -1, '12', float('inf'), float('nan')])
+def test_seek_validation(client, value):
+    assert client.post('/api/now-playing/seek', json=dict(position_s=value, ts=10)).status_code == 400
+
+
+def test_seek_rejects_changed_player_and_failed_readback(client, monkeypatch, emitted):
+    from types import SimpleNamespace
+    track = _track_payload(source_app='Spotify', playing=False, can_seek=True)
+    monkeypatch.setattr(now_playing, '_latest', track)
+    monkeypatch.setattr(now_playing, 'sys', SimpleNamespace(platform='darwin'))
+    monkeypatch.setattr(now_playing.time, 'sleep', lambda _: None)
+    monkeypatch.setattr(now_playing, '_read_macos_player', lambda *_: dict(track, title='Next'))
+    commands = []
+    monkeypatch.setattr(now_playing.subprocess, 'run', lambda cmd, **kw: commands.append(cmd))
+    def post(pos):
+        return client.post('/api/now-playing/seek', json=dict(position_s=pos, ts=track['ts']))
+    assert post(30).status_code == 409
+    monkeypatch.setattr(now_playing, '_read_macos_player', lambda *_: track)
+    assert post(210).status_code == 409
+    assert not commands
+    assert post(30).status_code == 409
+    assert len(commands) == 1 and not emitted
+
+
+def test_windows_seek_ticks_and_zero_position(monkeypatch):
+    import asyncio
+    from types import SimpleNamespace as Obj
+    from unittest.mock import AsyncMock
+    change = AsyncMock(return_value=True)
+    session = Obj(source_app_user_model_id='spotify.exe',
+                  get_playback_info=lambda: Obj(controls=Obj(is_playback_position_enabled=True)),
+                  try_get_media_properties_async=AsyncMock(return_value=Obj(
+                      title='Song', artist='Artist', album_title='Album')),
+                  get_timeline_properties=lambda: Obj(position=0, end_time=2000000000),
+                  try_change_playback_position_async=change)
+    manager = Obj(request_async=AsyncMock(return_value=Obj(get_current_session=lambda: session)))
+    monkeypatch.setattr(now_playing, '_import_smtc', lambda: (manager, None, None))
+    assert asyncio.run(now_playing._seek_windows(_track_payload(), 0)) == 0
+    change.return_value = False
+    assert asyncio.run(now_playing._seek_windows(_track_payload(), 18.5)) is None
+    change.assert_called_with(185000000)
+
+
+def test_snapshot_keeps_position_fresh_without_new_revision(monkeypatch, emitted):
+    track = _track_payload()
+    ticks = [track, dict(track, position_s=11.5, ts=track['ts'] + 1.5)]
+    monkeypatch.setattr(now_playing, '_fetch_snapshot', _fake_reader([
+        (_emit_key(t), t, now_playing.ART_UNCHANGED) for t in ticks]))
+    state = now_playing._poll_state()
+    for _ in ticks:
+        now_playing._poll_once(state)
+    assert len(emitted) == 1
+    assert now_playing.snapshot()['ts'] == track['ts']
+    assert now_playing.snapshot()['position_s'] == 11.5

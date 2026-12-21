@@ -771,6 +771,8 @@
             <LiveKeyPreview :button="editedButton" :replay="previewReplay" />
           </div>
           <div class="form-group">
+            <KeyHighlightPicker :model-value="editedButton.layers?.highlight"
+              @update:model-value="editedButton.layers = { ...editedButton.layers, highlight: $event }" />
             <label>Button Design</label>
             <ButtonDesignPicker v-model="buttonDesign" @update:model-value="previewReplay++" />
             <button
@@ -799,6 +801,10 @@
             <KeyMotionPicker v-model="selectedMotion" @update:model-value="previewReplay++" :finish="buttonDesign === 'byaction' ? actionFinish(editedButton.action) : buttonDesign as EffectType" />
           </div>
 
+          <div v-if="editedButton.layers?.icon?.value || editedButton.icon" class="form-group">
+            <label>Icon animation</label>
+            <IconMotionPicker v-model="selectedIconMotion" @update:model-value="previewReplay++" />
+          </div>
         </section>
 
         <!-- Action-specific configuration -->
@@ -1641,8 +1647,11 @@ import MediaPicker from './MediaPicker.vue'
 import AssetPicker from './AssetPicker.vue'
 import ButtonActionsSidebar from './ButtonActionsSidebar.vue'
 import SubActionEditor from './SubActionEditor.vue'
+import KeyHighlightPicker from './KeyHighlightPicker.vue'
 import LiveKeyPreview from './LiveKeyPreview.vue'
 import KeyMotionPicker from './KeyMotionPicker.vue'
+import IconMotionPicker from './IconMotionPicker.vue'
+import { setIconMotion } from '@/utils/iconMotion'
 import { pressMotion, setPressMotion } from '@/utils/keyMotion'
 import { actionFinish } from '@/utils/buttonVisual'
 import ButtonDesignPicker from './ButtonDesignPicker.vue'
@@ -1676,6 +1685,23 @@ const previewReplay = ref(0)
 const selectedMotion = computed({
   get: () => pressMotion(editedButton.value),
   set: (value: string) => setPressMotion(editedButton.value, value)
+})
+
+const selectedIconMotion = computed({
+  get: () => editedButton.value.layers?.icon?.loop ?? 'none',
+  set: (value: string) => setIconMotion(editedButton.value, value)
+})
+
+// The picker edits the legacy fields. Keep any higher-priority icon layer in sync.
+watch([() => editedButton.value.icon, () => editedButton.value.icon_type], ([value, type]) => {
+  const icon = editedButton.value.layers?.icon
+  if (!icon) return
+  icon.value = value ?? ''
+  if (type) icon.type = type
+})
+watch(() => editedButton.value.style?.iconSize, size => {
+  const icon = editedButton.value.layers?.icon
+  if (icon) icon.size = size
 })
 
 // DL-166: the Category override only matters on AI coding scenes (those with state-aware agent actions).

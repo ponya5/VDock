@@ -74,15 +74,21 @@ export type ButtonAnimation =
   | 'pulse' | 'shimmer' | 'bounce' | 'rotate' | 'wiggle' | 'float' | 'scale' | 'slide'
   | 'fade' | 'spin' | 'tilt' | 'breathe'
 
-export type IconType = 'logo' | 'fontawesome' | 'gif' | 'lottie'
+export type IconType = 'custom' | 'material' | 'logo' | 'fontawesome' | 'gif' | 'lottie'
 
-export type IconLoop = 'squash' | 'bob' | 'spin' | 'pulse' | 'swing' | 'flip' | 'jump'
+export type IconLoop = 'orbit' | 'halo' | 'tilt' | 'beat' | 'squash' | 'bob' | 'spin' | 'pulse' | 'swing' | 'flip' | 'jump'
 
 export type BehaviourType = 'none' | 'pulse' | 'float' | 'breathe' | 'tilt'
 
 export type EffectType = ButtonEffect | 'orbit' | 'prism' | 'carbon' | 'byaction' | 'fire' | 'plasma' | 'particles' | 'aurora' | 'scanline' | 'rain' | 'glowglass' | 'gem' | 'neonrim' | 'watermark' | 'deckkey' | 'statuskey' | 'fullart' | 'folder' | 'sunset' | 'ocean' | 'candy' | 'terminal' | 'midnight' | 'paper' | 'outline'
 
+export interface ButtonHighlight {
+  mode: 'steady' | 'breathe' | 'comet' | 'sweep' | 'aurora'
+  color: string
+}
+
 export interface ButtonLayers {
+  highlight?: ButtonHighlight
   fill?: { type: 'none' | 'solid' | 'gradient' | 'tint' | 'image' | 'video'; value?: string }
   effect?: { type: EffectType; tint: 'brand' | string; intensity?: number }
   icon?: { type: IconType; value: string | string[]; loop?: IconLoop; size?: number }
@@ -308,6 +314,8 @@ export interface ActionResult {
 }
 
 export interface RunningApp {
+  bundle_id?: string
+  view_id?: 'codex' | 'chatgpt' | null
   name: string
   exe: string
   pid: number

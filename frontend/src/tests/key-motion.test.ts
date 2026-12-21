@@ -4,6 +4,8 @@ import { mount } from '@vue/test-utils'
 import { styleNewKey } from '@/stores/dashboard'
 import { useSettingsStore } from '@/stores/settings'
 import { motionForFinish, pressMotion, setPressMotion, keyMotions, familiarMotions } from '@/utils/keyMotion'
+import IconMotionPicker from '@/components/IconMotionPicker.vue'
+import { iconMotions, setIconMotion } from '@/utils/iconMotion'
 import KeyMotionPicker from '@/components/KeyMotionPicker.vue'
 import type { Button } from '@/types'
 import LiveKeyPreview from '@/components/LiveKeyPreview.vue'
@@ -89,5 +91,69 @@ describe('press preview before applying', () => {
       return motionForFinish('none', tileFinish('mix', item))
     })
     expect(responses).toEqual(['ripple','curtain','meter','sheen'])
+  })
+})
+
+describe('per-button highlight', () => {
+  it('previews color and mode independently from the saved button, finish and press', async () => {
+    const { default: KeyHighlightPicker } = await import('@/components/KeyHighlightPicker.vue')
+    setActivePinia(createPinia())
+    const settings = useSettingsStore()
+    settings.animationsEnabled = true
+    const original = { mode: 'steady' as const, color: '#abcdef' }
+    const picker = mount(KeyHighlightPicker, { props: { modelValue: original } })
+    await picker.get('[data-option=comet]').trigger('click')
+    const next = { ...original, mode: 'comet' as const }
+    expect(picker.emitted('update:modelValue')?.[0]).toEqual([next])
+    await picker.setProps({ modelValue: next })
+    await picker.get('[title=Amber]').trigger('click')
+    expect(picker.emitted('update:modelValue')?.[1]).toEqual([{ mode: 'comet', color: '#ffc369' }])
+    expect(picker.get('.key-highlight').classes()).toContain('animated')
+    settings.animationsEnabled = false
+    await nextTick()
+    expect(picker.get('.key-highlight').classes()).not.toContain('animated')
+    await picker.get('[data-option=off]').trigger('click')
+    expect(picker.emitted('update:modelValue')?.[2]).toEqual([undefined])
+    expect(original).toEqual({ mode: 'steady', color: '#abcdef' })
+    settings.animationsEnabled = true
+    picker.unmount()
+  })
+})
+
+describe('idle icon motion', () => {
+  it('offers all loops as draft choices and respects the master animation switch', async () => {
+    setActivePinia(createPinia())
+    const settings = useSettingsStore()
+    const saved = settings.buttonDefaultIconLoop
+    settings.animationsEnabled = true
+    const picker = mount(IconMotionPicker, { props: { modelValue: 'none' },
+      global: { stubs: { FontAwesomeIcon: true } } })
+    for (const [index, [id, label]] of iconMotions.entries()) {
+      const tile = picker.get(`[data-loop="${id}"]`)
+      expect(tile.text()).toBe(label)
+      await tile.trigger('click')
+      expect(picker.emitted('update:modelValue')?.[index]).toEqual([id])
+      await picker.setProps({ modelValue: id })
+      expect(tile.attributes('aria-pressed')).toBe('true')
+      expect(tile.find('.loop-' + id).exists()).toBe(id !== 'none')
+    }
+    settings.animationsEnabled = false
+    await nextTick()
+    expect(picker.find('[class*="loop-"]').exists()).toBe(false)
+    expect(settings.buttonDefaultIconLoop).toBe(saved)
+    picker.unmount()
+  })
+
+  it('carries the default onto new keys and preserves artwork when changing or clearing motion', () => {
+    const key = { icon: 'sample.svg', icon_type: 'custom', style: { iconSize: 41 }, layers: { behaviour: 'echo' } } as Button
+    styleNewKey(key, { buttonDefaultAnimation: 'none', buttonDefaultEffect: 'none', buttonDefaultIconLoop: 'orbit' })
+    expect(key.layers?.icon).toEqual({ type: 'custom', value: 'sample.svg', size: 41, loop: 'orbit' })
+    setIconMotion(key, 'beat')
+    expect(key.layers?.icon?.loop).toBe('beat')
+    setIconMotion(key, 'none')
+    expect(key.layers).toEqual({ behaviour: 'echo', icon: { type: 'custom', value: 'sample.svg', size: 41 } })
+    const empty = {} as Button
+    setIconMotion(empty, 'tilt')
+    expect(empty.layers).toBeUndefined()
   })
 })

@@ -4,7 +4,7 @@
   <section class="panel" id="design">
     <div class="panel-head">
       <h2>Key design</h2>
-      <span class="hint">Choose the default for new keys.</span>
+      <span class="hint">Choose a finish for your keys.</span>
       <span class="spacer"></span>
       <SettingResetButton label="Button design" :at-default="previewEffect === SETTINGS_DEFAULTS.buttonDefaultEffect" @reset="resetButtonDefault('buttonDefaultEffect')" />
     </div>
@@ -12,11 +12,87 @@
       <div class="row stack design-row">
         <ButtonDesignPicker v-model="previewEffect" @update:model-value="previewReplay++" class="settings-isolate" />
       </div>
-      <div class="note">
-        <FontAwesomeIcon :icon="['fas', 'circle-info']" />
-        <div>
-          <strong>Apply</strong> sets the default for new keys. To update existing keys, review
-          the design, animation and icon motion under <strong>Apply to all keys</strong>.
+    </div>
+  </section>
+
+  <section class="panel" id="motion">
+    <div class="panel-head">
+      <h2>Press animation</h2>
+      <span class="hint">Plays once when you press a key.</span>
+      <span class="spacer"></span>
+      <SettingResetButton label="Button animation" :at-default="previewAnimation === SETTINGS_DEFAULTS.buttonDefaultAnimation" @reset="resetButtonDefault('buttonDefaultAnimation')" />
+    </div>
+    <div class="panel-body pad">
+      <KeyMotionPicker v-model="previewAnimation" @update:model-value="previewReplay++" :finish="resolveButtonVisual(previewButton).effect.type" />
+    </div>
+  </section>
+
+  <section class="panel" id="icon-motion">
+    <div class="panel-head">
+      <h2>Icon animation</h2>
+      <span class="hint">Loops while idle. Hover or tap to preview.</span>
+      <span class="spacer"></span>
+      <SettingResetButton label="Icon animation" :at-default="previewIconLoop === SETTINGS_DEFAULTS.buttonDefaultIconLoop" @reset="resetButtonDefault('buttonDefaultIconLoop')" />
+    </div>
+    <div class="panel-body pad">
+      <IconMotionPicker v-model="previewIconLoop" @update:model-value="previewReplay++" />
+    </div>
+  </section>
+
+  <section class="panel" id="apply-all">
+    <div v-if="review" class="panel-body pad">
+      <details>
+        <summary>Review changes · {{ review.changed }} of {{ review.total }} keys</summary>
+        <p>Across all scenes and the docked sidebar. Labels, colours and actions stay the same.</p>
+        <ul class="apply-review" data-testid="apply-review">
+          <li><span>Press animation</span><b>{{ motionName(previewAnimation) }}</b><span class="apply-count">{{ review.perField.animation }} keys</span></li>
+          <li><span>Icon animation</span><b>{{ iconMotionName(previewIconLoop) }}</b><span class="apply-count">{{ review.perField.iconLoop }} keys</span></li>
+          <li><span>Key design</span><b>{{ prettyValue(previewEffect) }}</b><span class="apply-count">{{ review.perField.effect }} keys</span></li>
+        </ul>
+      </details>
+      <div class="apply-actions">
+        <button type="button" class="btn sm" data-testid="undo-apply-btn" :disabled="busy || !dashboardStore.canUndoButtonStyle" @click="emit('undo-all')">
+          <FontAwesomeIcon :icon="['fas', 'rotate-left']" /> Undo last apply
+        </button>
+        <button type="button" class="btn ghost sm" data-testid="reset-all-btn" :disabled="busy || resetReview === 0" @click="emit('reset-all')">
+          <FontAwesomeIcon :icon="['fas', 'arrow-rotate-left']" /> Reset keys to default look
+        </button>
+      </div>
+    </div>
+    <div v-else class="panel-body pad">Open a dashboard profile to review changes to existing keys.</div>
+  </section>
+
+  <section class="panel">
+    <div class="panel-head"><h2>Motion preferences</h2></div>
+    <div class="panel-body">
+      <div class="row">
+        <div class="row-text">
+          <span class="label">Enable animations</span>
+          <p>Pause motion without losing your choices.</p>
+        </div>
+        <div class="row-control">
+          <label class="switch"><span class="sr-only">Enable animations</span><input v-model="settings.animationsEnabled" type="checkbox" /><span class="track"></span></label>
+          <SettingResetButton label="Enable animations" :at-default="settings.animationsEnabled === SETTINGS_DEFAULTS.animationsEnabled" @reset="settings.animationsEnabled = SETTINGS_DEFAULTS.animationsEnabled" />
+        </div>
+      </div>
+      <div class="row">
+        <div class="row-text">
+          <span class="label">Wiggle buttons in edit mode</span>
+          <p>A gentle shake shows keys are draggable while editing.</p>
+        </div>
+        <div class="row-control">
+          <label class="switch"><span class="sr-only">Wiggle buttons in edit mode</span><input v-model="settings.editModeWiggle" type="checkbox" /><span class="track"></span></label>
+          <SettingResetButton label="Wiggle buttons in edit mode" :at-default="settings.editModeWiggle === SETTINGS_DEFAULTS.editModeWiggle" @reset="settings.editModeWiggle = SETTINGS_DEFAULTS.editModeWiggle" />
+        </div>
+      </div>
+      <div class="row">
+        <div class="row-text">
+          <span class="label">3D tilt effect</span>
+          <p>Keys tilt toward the pointer on hover.</p>
+        </div>
+        <div class="row-control">
+          <label class="switch"><span class="sr-only">3D tilt effect</span><input v-model="settings.tiltEffectEnabled" type="checkbox" /><span class="track"></span></label>
+          <SettingResetButton label="3D tilt effect" :at-default="settings.tiltEffectEnabled === SETTINGS_DEFAULTS.tiltEffectEnabled" @reset="settings.tiltEffectEnabled = SETTINGS_DEFAULTS.tiltEffectEnabled" />
         </div>
       </div>
     </div>
@@ -120,111 +196,6 @@
     </div>
   </section>
 
-  <section class="panel" id="apply-all">
-    <div class="panel-head">
-      <h2>Apply to all keys</h2>
-      <span class="hint">Push the chosen animation, icon motion and design to every key, review it, undo it.</span>
-    </div>
-    <div class="panel-body">
-      <div v-if="!review" class="note">
-        <FontAwesomeIcon :icon="['fas', 'circle-info']" />
-        <div>Open the dashboard once to load a profile, then apply here.</div>
-      </div>
-      <template v-else>
-        <div class="row stack">
-          <div class="row-text">
-            <span class="label">Review</span>
-            <p>{{ review.changed === 0 ? `All ${review.total} keys already match your selection.` : `${review.changed} of ${review.total} keys (all scenes and the docked sidebar) will change. Colours, labels and actions are not touched.` }}</p>
-          </div>
-          <ul class="apply-review" data-testid="apply-review">
-            <li><span>Animation</span><b>{{ motionName(previewAnimation) }}</b><span class="apply-count">{{ review.perField.animation }} keys</span></li>
-            <li><span>Icon animation</span><b>{{ prettyValue(previewIconLoop) }}</b><span class="apply-count">{{ review.perField.iconLoop }} keys</span></li>
-            <li><span>Key design</span><b>{{ prettyValue(previewEffect) }}</b><span class="apply-count">{{ review.perField.effect }} keys</span></li>
-          </ul>
-        </div>
-        <div class="row">
-          <div class="row-text">
-            <span class="label">Apply, undo or start over</span>
-            <p>Undo restores exactly what the last apply changed. Reset puts every key back to the default look ({{ prettyValue(defaultsUpdates.animation) }} animation, {{ prettyValue(defaultsUpdates.iconLoop) }} icon motion, {{ prettyValue(defaultsUpdates.effect) }} design) — undoable too.</p>
-          </div>
-          <div class="row-control apply-actions">
-            <button type="button" class="btn primary sm" data-testid="apply-all-btn" :disabled="busy || review.changed === 0" @click="emit('apply-all')">
-              <FontAwesomeIcon :icon="['fas', busy ? 'spinner' : 'check']" :spin="busy" /> Apply to {{ review.changed || 'all' }} keys
-            </button>
-            <button type="button" class="btn sm" data-testid="undo-apply-btn" :disabled="busy || !dashboardStore.canUndoButtonStyle" @click="emit('undo-all')">
-              <FontAwesomeIcon :icon="['fas', 'rotate-left']" /> Undo last apply
-            </button>
-            <button type="button" class="btn ghost sm" data-testid="reset-all-btn" :disabled="busy || resetReview === 0" @click="emit('reset-all')">
-              <FontAwesomeIcon :icon="['fas', 'arrow-rotate-left']" /> Reset keys to default look
-            </button>
-          </div>
-        </div>
-      </template>
-    </div>
-  </section>
-
-  <section class="panel" id="motion">
-    <div class="panel-head"><h2>Motion</h2><span class="hint">Press animation and idle icon motion.</span></div>
-    <div class="panel-body">
-      <div class="row stack">
-        <div class="motion-title">
-          <span class="label">Press animation</span>
-          <SettingResetButton label="Button animation" :at-default="previewAnimation === SETTINGS_DEFAULTS.buttonDefaultAnimation" @reset="resetButtonDefault('buttonDefaultAnimation')" />
-        </div>
-        <KeyMotionPicker v-model="previewAnimation" @update:model-value="previewReplay++" :finish="resolveButtonVisual(previewButton).effect.type" />
-      </div>
-      <div class="row">
-        <div class="row-text">
-          <span class="label">Icon animation</span>
-          <p>Loops on the icon while the key is idle.</p>
-        </div>
-        <div class="row-control">
-          <select v-model="previewIconLoop" class="select w-220" aria-label="Icon animation">
-            <option value="none">None</option>
-            <option value="squash">Squash</option>
-            <option value="bob">Bob</option>
-            <option value="spin">Spin</option>
-            <option value="pulse">Pulse</option>
-            <option value="swing">Swing</option>
-            <option value="flip">Flip</option>
-            <option value="jump">Jump</option>
-          </select>
-          <SettingResetButton label="Icon animation" :at-default="previewIconLoop === SETTINGS_DEFAULTS.buttonDefaultIconLoop" @reset="resetButtonDefault('buttonDefaultIconLoop')" />
-        </div>
-      </div>
-      <div class="row">
-        <div class="row-text">
-          <span class="label">Enable animations</span>
-          <p>Master switch — off disables both of the above without losing them.</p>
-        </div>
-        <div class="row-control">
-          <label class="switch"><span class="sr-only">Enable animations</span><input v-model="settings.animationsEnabled" type="checkbox" /><span class="track"></span></label>
-          <SettingResetButton label="Enable animations" :at-default="settings.animationsEnabled === SETTINGS_DEFAULTS.animationsEnabled" @reset="settings.animationsEnabled = SETTINGS_DEFAULTS.animationsEnabled" />
-        </div>
-      </div>
-      <div class="row">
-        <div class="row-text">
-          <span class="label">Wiggle buttons in edit mode</span>
-          <p>A gentle shake shows keys are draggable while editing.</p>
-        </div>
-        <div class="row-control">
-          <label class="switch"><span class="sr-only">Wiggle buttons in edit mode</span><input v-model="settings.editModeWiggle" type="checkbox" /><span class="track"></span></label>
-          <SettingResetButton label="Wiggle buttons in edit mode" :at-default="settings.editModeWiggle === SETTINGS_DEFAULTS.editModeWiggle" @reset="settings.editModeWiggle = SETTINGS_DEFAULTS.editModeWiggle" />
-        </div>
-      </div>
-      <div class="row">
-        <div class="row-text">
-          <span class="label">3D tilt effect</span>
-          <p>Keys tilt toward the pointer on hover.</p>
-        </div>
-        <div class="row-control">
-          <label class="switch"><span class="sr-only">3D tilt effect</span><input v-model="settings.tiltEffectEnabled" type="checkbox" /><span class="track"></span></label>
-          <SettingResetButton label="3D tilt effect" :at-default="settings.tiltEffectEnabled === SETTINGS_DEFAULTS.tiltEffectEnabled" @reset="settings.tiltEffectEnabled = SETTINGS_DEFAULTS.tiltEffectEnabled" />
-        </div>
-      </div>
-    </div>
-  </section>
-
   <section class="panel" id="feedback">
     <div class="panel-head"><h2>Labels &amp; feedback</h2></div>
     <div class="panel-body">
@@ -285,7 +256,11 @@
         <button v-if="previewEffect === 'byaction'" type="button" class="btn sm" @click="cyclePreview">Next action</button>
       </LiveKeyPreview>
     </div>
-    <div class="preview-foot">Try a design and a press effect together. No commands are sent.</div>
+    <nav class="style-jumps settings-isolate" aria-label="Edit key appearance">
+      <button type="button" @click="jumpTo('design')"><FontAwesomeIcon :icon="['fas', 'palette']" />Design</button>
+      <button type="button" @click="jumpTo('motion')"><FontAwesomeIcon :icon="['fas', 'bullseye']" />Press</button>
+      <button type="button" @click="jumpTo('icon-motion')"><FontAwesomeIcon :icon="['fas', 'star']" />Icon</button>
+    </nav>
   </div>
   <div class="preview">
     <div class="preview-head">In context</div>
@@ -325,6 +300,8 @@ import { useDeviceClass } from '@/composables/useDeviceClass'
 import { useDevicePrefs } from '@/services/devicePrefs'
 import { FontAwesomeIcon } from '@fortawesome/vue-fontawesome'
 import LiveKeyPreview from '@/components/LiveKeyPreview.vue'
+import IconMotionPicker from '@/components/IconMotionPicker.vue'
+import { iconMotionName } from '@/utils/iconMotion'
 import KeyMotionPicker from '@/components/KeyMotionPicker.vue'
 import { motionName } from '@/utils/keyMotion'
 import { resolveButtonVisual } from '@/utils/buttonVisual'
@@ -352,9 +329,13 @@ const previewAnimation = defineModel<string>('animation', { required: true })
 const previewIconLoop = defineModel<string>('iconLoop', { required: true })
 const previewEffect = defineModel<string>('effect', { required: true })
 
-// DL-028: resetting a demo control restores the factory default AND the
-// persisted new-button default; applying to existing buttons stays behind
-// the explicit "Save & Apply to All Buttons" action.
+function jumpTo(id: string) {
+  const section = document.getElementById(id)
+  section?.scrollIntoView({ block: 'start', behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth' })
+  section?.querySelector<HTMLElement>('[aria-pressed=true]')?.focus({ preventScroll: true })
+}
+
+// Resets are drafts too. Only the header commits the selection.
 const previewDefaults = {
   buttonDefaultAnimation: previewAnimation,
   buttonDefaultIconLoop: previewIconLoop,
@@ -362,12 +343,11 @@ const previewDefaults = {
 } as const
 function resetButtonDefault(key: keyof typeof previewDefaults) {
   previewDefaults[key].value = SETTINGS_DEFAULTS[key]
-  settingsStore[key] = SETTINGS_DEFAULTS[key]
 }
 
 // Apply-to-all review: a read-only dry run over the loaded profile.
 defineProps<{ busy?: boolean }>()
-const emit = defineEmits<{ 'apply-all': []; 'undo-all': []; 'reset-all': [] }>()
+const emit = defineEmits<{ 'undo-all': []; 'reset-all': [] }>()
 
 const defaultsUpdates = {
   animation: SETTINGS_DEFAULTS.buttonDefaultAnimation,
@@ -388,8 +368,9 @@ const resetReview = computed(() => {
   return profile ? previewButtonStyleChanges(profile, defaultsUpdates).changed : 0
 })
 function prettyValue(v: string): string {
+  if (v === 'none') return 'Classic'
   if (v === 'byaction') return 'By action'
-  return v === 'none' ? 'None' : v.charAt(0).toUpperCase() + v.slice(1).replace(/-/g, ' ')
+  return v.charAt(0).toUpperCase() + v.slice(1).replace(/-/g, ' ')
 }
 
 // DeckButton emits locally here. No action executor is connected to this sample.
@@ -495,7 +476,30 @@ function stepPreviewGrid(axis: 'cols' | 'rows', delta: number) {
 .apply-review li { display: flex; align-items: center; gap: 12px; padding: 8px 12px; border-radius: 10px; background: rgba(255, 255, 255, 0.04); }
 .apply-review li > span:first-child { flex: 1; opacity: 0.75; }
 .apply-count { min-width: 64px; text-align: right; font-variant-numeric: tabular-nums; opacity: 0.6; }
-.apply-actions { flex-wrap: wrap; gap: 8px; }
+summary { cursor: pointer; font-weight: 600; padding-block: 6px; }
+details p { color: var(--text-3); font-size: var(--fs-sm); }
+.apply-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+.style-jumps { display: flex; border-top: 1px solid var(--line-soft); padding: 4px; gap: 4px; }
+.style-jumps button {
+  flex: 1; display: flex; align-items: center; justify-content: center; gap: 6px;
+  background: transparent; border: none; color: inherit; cursor: pointer;
+  min-height: 44px; border-radius: 10px; font: inherit; font-size: .85rem;
+}
+.style-jumps svg { color: #9eb5ff; }
+.style-jumps button:is(:hover, :focus-visible) { background: #819fff20; }
+@media (max-width: 1180px) {
+  .draft-preview { display: flex; align-items: center; }
+  .draft-preview .preview-stage { flex: 1; }
+  .style-jumps { border: 0; }
+  .style-jumps button { min-width: 62px; flex-direction: column; }
+  .col > section { scroll-margin-top: 110px; }
+}
+@media (max-width: 880px) and (min-height: 481px) {
+  .col > section { scroll-margin-top: 224px; }
+}
+@media (max-width: 560px) {
+  .style-jumps { display: none; }
+}
 .sub {
   color: var(--text-3);
   font-size: var(--fs-xs);

@@ -4,7 +4,7 @@
     class="theme-dark"
     :data-ui-font="settingsStore.dashboardFont"
     :class="{
-      'bg-animated': !isStandaloneSettings && !isDay && settingsStore.background !== 'default',
+      'bg-animated': !isStandaloneSettings && !isDay && sceneBackground !== 'default',
       'theme-day': isDay,
       'settings-standalone-mode': isStandaloneSettings,
       'settings-route': route.path === '/settings',
@@ -58,6 +58,7 @@ import VersionWatermark from '@/components/VersionWatermark.vue'
 import { probeAuth } from '@/services/auth'
 import { initConnectionResume } from '@/services/connectionResume'
 import { initProfileSync } from '@/services/profileSync'
+import { useSceneBackground } from '@/composables/useSceneBackground'
 import { useDeviceClass } from '@/composables/useDeviceClass'
 import { useAgentAlerts } from '@/services/agentAlerts'
 import { startAgentToasts } from '@/services/agentToasts'
@@ -72,6 +73,7 @@ import { screensaverCovered } from '@/services/screensaverState'
 const route = useRoute()
 const router = useRouter()
 const settingsStore = useSettingsStore()
+const { background: sceneBackground } = useSceneBackground()
 const { isDay } = useDayMode()
 const notificationsStore = useNotificationsStore()
 const dashboardStore = useDashboardStore()
@@ -157,21 +159,17 @@ onMounted(async () => {
     const profile = dashboardStore.currentProfile
     if (!profile) return
     const idx = profile.scenes.findIndex(s => s.id === sceneId)
-    if (idx >= 0) dashboardStore.setScene(idx)
+    if (idx >= 0 && idx !== dashboardStore.currentSceneIndex) dashboardStore.setScene(idx)
   })
   // DL-159: Claude CLI running in Cursor → the Claude scene (off via Settings).
   autoSceneSwitcher.setClaudeSceneSource(
-    () => dashboardStore.currentProfile?.scenes.find(s => s.appId === 'claude-code')?.id ?? null,
+    () => {
+      const link = integrationsRef.value.find(i => i.appExe === 'claude-code')
+      if (link && !link.enabled) return null
+      return link?.sceneId || dashboardStore.currentProfile?.scenes.find(s => s.appId === 'claude-code')?.id || null
+    },
     () => useSettingsStore().autoSceneClaudeInCursor !== false,
   )
-  const syncAutoSwitch = () => {
-    autoSceneSwitcher.updateIntegrations(integrationsRef.value)
-    if (autoSwitchRef.value) void autoSceneSwitcher.enable()
-    else void autoSceneSwitcher.disable()
-  }
-  autoSceneSwitcher.initialize(integrationsRef.value)
-  syncAutoSwitch()
-  watch([integrationsRef, autoSwitchRef], syncAutoSwitch, { deep: true })
 
   // Repair app→scene links that point at scenes the profile no longer has.
   const repairLinks = () => {
@@ -181,10 +179,30 @@ onMounted(async () => {
     if (fixed) setAppIntegrations(fixed)
   }
   watch(
-    () => [dashboardStore.currentProfile?.id, dashboardStore.currentProfile?.scenes.map(s => s.id).join(',')],
+    // Settings can finish syncing after the profile, replacing its repaired links.
+    () => [dashboardStore.currentProfile?.id, dashboardStore.currentProfile?.scenes.map(s => s.id).join(','), integrationsRef.value],
     repairLinks,
     { immediate: true },
   )
+
+  watch(() => dashboardStore.currentScene, scene => {
+    if (scene?.appId === 'codex' || scene?.appId === 'chatgpt') {
+      autoSceneSwitcher.rememberDesktopScene(scene.id)
+    }
+  }, { immediate: true })
+
+  // Re-evaluate once when the mapping changes, even if the app was already
+  // foreground. Unrelated settings syncs must not undo a manual scene pick.
+  watch(() => JSON.stringify([
+    autoSwitchRef.value, settingsStore.autoSceneClaudeInCursor, dashboardStore.currentProfile?.id, integrationsRef.value,
+  ]), async () => {
+    autoSceneSwitcher.updateIntegrations(integrationsRef.value)
+    if (!autoSwitchRef.value) {
+      await autoSceneSwitcher.disable()
+    } else if (await autoSceneSwitcher.enable() && dashboardStore.currentProfile) {
+      await autoSceneSwitcher.checkAndSwitch()
+    }
+  }, { immediate: true })
 })
 
 function handleBeforeUnload() {

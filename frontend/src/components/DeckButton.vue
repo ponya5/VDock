@@ -107,6 +107,7 @@
       <!-- Now Playing (DL-129): live SMTC track card; tap toggles play/pause. -->
       <NowPlayingButtonFace
         v-else-if="button.action?.type === 'now_playing'"
+        :layout-edit="isEditMode"
         :compact="compact"
       />
 
@@ -221,6 +222,8 @@
       {{ button.tooltip }}
     </div>
 
+    <KeyHighlight v-if="button.layers?.highlight && !isPlaceholder"
+      :highlight="button.layers.highlight" :animated="settingsStore.animationsEnabled && button.enabled" />
     <!-- A new press restarts the effect without accumulating nodes on rapid taps. -->
     <span v-if="pressCount && settingsStore.animationsEnabled" :key="pressCount" class="key-feedback" :class="{ 'btn-shimmer': motion === 'shimmer' }" :data-motion="motion" @animationend="pressCount = 0" aria-hidden="true" />
   </div>
@@ -239,6 +242,7 @@ import { usePressFeedback } from '@/composables/usePressFeedback'
 import PerformanceMonitorButton from './PerformanceMonitorButton.vue'
 import SliderButtonFace from './SliderButtonFace.vue'
 import TimerButtonFace from './TimerButtonFace.vue'
+import KeyHighlight from './KeyHighlight.vue'
 import NowPlayingButtonFace from './NowPlayingButtonFace.vue'
 import TimeOptionsButton from './TimeOptionsButton.vue'
 import WeatherQueryButton from './WeatherQueryButton.vue'
@@ -925,7 +929,12 @@ function replayFeedback() {
   if (settingsStore.animationsEnabled && motion.value !== 'quiet') pressCount.value++
   else pressCount.value = 0
 }
-defineExpose({ replayFeedback })
+function replayPreview() {
+  replayFeedback()
+  const glyph = buttonRef.value?.querySelector('.button-icon [class*="loop-"]')
+  for (const animation of glyph?.getAnimations?.() ?? []) animation.currentTime = 0
+}
+defineExpose({ replayFeedback, replayPreview })
 </script>
 
 <style scoped>

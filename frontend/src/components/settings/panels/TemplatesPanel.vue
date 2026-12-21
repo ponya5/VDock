@@ -1,6 +1,6 @@
 <template>
   <div class="content">
-    <div class="col">
+    <div class="col template-collection">
       <section
         v-for="category in templateCategories"
         :key="category.id"
@@ -16,10 +16,10 @@
           <div class="panel-body pad">
             <div class="template-grid">
               <div v-for="template in category.templates" :key="template.id" class="template-card">
-                <div class="template-card-header" :style="{ borderLeftColor: template.color }">
-                  <div class="template-icon-wrap" :style="{ background: template.color + '22' }">
+                <div class="template-card-header" :style="{ borderLeftColor: accent(template) }">
+                  <div class="template-icon-wrap" :style="{ background: accent(template) + '22' }">
                     <img v-if="template.logo" :src="template.logo" :alt="template.name" class="template-logo-img" />
-                    <FontAwesomeIcon v-else :icon="template.icon" :style="{ color: template.color }" />
+                    <FontAwesomeIcon v-else :icon="template.icon" :style="{ color: accent(template) }" />
                   </div>
                   <div class="template-info">
                     <span class="template-name">{{ template.name }}</span>
@@ -28,6 +28,7 @@
                   <button
                     type="button"
                     class="btn btn-secondary btn-sm template-path-btn"
+                    :aria-label="`Set ${template.name} executable path`"
                     :class="{ 'path-set': appPaths[templateAppKey(template)] }"
                     :title="appPaths[templateAppKey(template)] ? `Executable: ${appPaths[templateAppKey(template)]}` : 'Set the app executable path'"
                     aria-haspopup="dialog"
@@ -35,18 +36,21 @@
                   >
                     <FontAwesomeIcon :icon="['fas', 'cog']" />
                   </button>
-                  <button class="btn primary sm template-add-btn" :disabled="addingTemplate === template.id" @click="addTemplateAsScene(template)">
-                    <FontAwesomeIcon :icon="addingTemplate === template.id ? ['fas', 'spinner'] : ['fas', 'plus']" :spin="addingTemplate === template.id" />
-                    {{ addingTemplate === template.id ? 'Adding…' : 'Add Scene' }}
-                  </button>
                 </div>
                 <div class="template-buttons-preview">
                   <span v-for="btn in template.buttons.slice(0, 8)" :key="btn.label" class="template-btn-chip"
-                    :style="{ background: btn.style?.backgroundColor ? btn.style.backgroundColor + '33' : template.color + '22', borderColor: btn.style?.backgroundColor ?? template.color }">
-                    <FontAwesomeIcon :icon="btn.icon" :style="{ color: btn.style?.backgroundColor ?? template.color }" />
+                    :style="{ background: btn.style?.backgroundColor ? btn.style.backgroundColor + '33' : accent(template) + '22', borderColor: btn.style?.backgroundColor ?? accent(template) }">
+                    <FontAwesomeIcon :icon="btn.icon" :style="{ color: btn.style?.backgroundColor ?? accent(template) }" />
                     {{ btn.label }}
                   </span>
                   <span v-if="template.buttons.length > 8" class="template-btn-chip template-btn-more">+{{ template.buttons.length - 8 }} more</span>
+                </div>
+                <div class="template-actions">
+                  <span>{{ template.buttons.length }} shortcuts</span>
+                  <button type="button" :aria-label="`Add ${template.name} scene`" class="btn primary sm template-add-btn" :disabled="addingTemplate === template.id" @click="addTemplateAsScene(template)">
+                    <FontAwesomeIcon :icon="addingTemplate === template.id ? ['fas', 'spinner'] : ['fas', 'plus']" :spin="addingTemplate === template.id" />
+                    {{ addingTemplate === template.id ? 'Adding…' : 'Add Scene' }}
+                  </button>
                 </div>
               </div>
             </div>
@@ -86,6 +90,9 @@ import { appPaths, templateAppKey } from '@/api/appPaths'
 
 const notificationsStore = useNotificationsStore()
 
+// The editor's black tile color needs a lighter accent against the dark gallery.
+const accent = (template: AppTemplate) => template.id === 'cursor' ? '#c3d0e5' : template.color
+
 const expandedCategories = ref<string[]>([])
 const addingTemplate = ref<string | null>(null)
 
@@ -113,12 +120,14 @@ async function addTemplateAsScene(template: AppTemplate) {
   addingTemplate.value = template.id
   try {
     if (!addTemplateScene(template)) { notificationsStore.error('No profile', 'Load a profile first.'); return }
-    notificationsStore.success('Scene added', `"${template.name}" scene added to your dashboard.`)
+    notificationsStore.success('Scene added', `"${template.name}" added. Auto-switching is on.`)
   } finally { addingTemplate.value = null }
 }
 </script>
 
 <style scoped>
+.content:not(.has-rail) .col.template-collection { max-width: none; }
+.template-actions .btn.primary.template-add-btn { min-height: 44px; font-size: clamp(13px, 0.25vw + 11px, 15px); padding-inline: 18px; }
 .template-category {
   margin-bottom: var(--spacing-md); }
 .category-header {
@@ -152,13 +161,15 @@ async function addTemplateAsScene(template: AppTemplate) {
 .category-chevron.chevron-open { transform: rotate(180deg); }
 .template-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 360px), 1fr));
   gap: var(--spacing-md);
-  margin-top: var(--spacing-md);
 }
 .template-card {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
   border: 1px solid var(--glass-border, var(--color-border));
-  border-radius: var(--radius-md);
+  border-radius: 14px;
   overflow: hidden;
   background: rgba(0,0,0,0.15);
   transition: box-shadow var(--transition-fast);
@@ -167,12 +178,12 @@ async function addTemplateAsScene(template: AppTemplate) {
   display: flex;
   align-items: center;
   gap: var(--spacing-sm);
-  padding: var(--spacing-sm) var(--spacing-md);
+  padding: 14px 16px 10px 13px;
   border-left: 3px solid transparent;
 }
 .template-icon-wrap {
-  width: 36px;
-  height: 36px;
+  width: 44px;
+  height: 44px;
   border-radius: var(--radius-sm);
   display: flex;
   align-items: center;
@@ -180,8 +191,8 @@ async function addTemplateAsScene(template: AppTemplate) {
   flex-shrink: 0;
 }
 .template-logo-img {
-  width: 24px;
-  height: 24px;
+  width: 30px;
+  height: 30px;
   object-fit: contain;
 }
 .template-info {
@@ -190,29 +201,33 @@ async function addTemplateAsScene(template: AppTemplate) {
   display: flex;
   flex-direction: column;
 }
-.template-name {
-  font-size: clamp(12px, 0.7vw + 9px, 14px);
-  font-weight: 600;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+.template-logo-img[src$="/grok-build.png"] {
+  width: 100%; height: 100%; border-radius: inherit; object-view-box: inset(12%);
 }
-.template-desc {
-  font-size: clamp(10px, 0.5vw + 8px, 12px);
+.template-name, .template-desc {
+  white-space: normal;
+  overflow-wrap: anywhere;
+  line-height: 1.35;
+}
+.template-name { font-size: clamp(15px, 0.25vw + 13px, 17px); font-weight: 650; }
+.template-desc { margin-top: 3px; font-size: clamp(12px, 0.25vw + 10px, 14px); color: var(--color-text-secondary); }
+.template-actions {
+  margin: auto 16px 0;
+  padding: 10px 0 12px;
+  border-top: 1px solid var(--glass-border, var(--color-border));
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
   color: var(--color-text-secondary);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  font-size: clamp(12px, 0.25vw + 10px, 14px);
 }
-.template-add-btn {
-  flex-shrink: 0;
-  min-height: 32px;
-}
-.template-path-btn {
-  flex-shrink: 0;
-  min-height: 32px;
-  min-width: 32px;
-  padding: 0 8px;
+.template-card-header .template-path-btn {
+  flex: none;
+  min-height: 44px;
+  width: 44px;
+  padding: 0;
 }
 .template-path-btn.path-set {
   color: #34d399;
@@ -253,18 +268,19 @@ async function addTemplateAsScene(template: AppTemplate) {
 .template-buttons-preview {
   display: flex;
   flex-wrap: wrap;
-  gap: 4px;
-  padding: var(--spacing-xs) var(--spacing-md) var(--spacing-sm);
+  gap: 6px;
+  padding: 4px 16px 16px;
 }
 .template-btn-chip {
   display: inline-flex;
   align-items: center;
   gap: 4px;
-  padding: 2px 8px;
+  padding: 3px 8px;
   border-radius: var(--radius-full);
   border: 1px solid;
-  font-size: clamp(10px, 0.5vw + 8px, 11px);
-  white-space: nowrap;
+  font-size: clamp(11px, 0.25vw + 9px, 13px);
+  overflow-wrap: anywhere;
+  max-width: 100%;
 }
 .template-btn-more {
   background: transparent !important;

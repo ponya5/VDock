@@ -23,12 +23,20 @@ export function relinkAppIntegrations(
     if (int.sceneId && ids.has(int.sceneId)) return int
     const key = exeKey(int.appExe)
     const match = key
-      ? scenes.find(s => s.triggeredByApp && exeKey(s.triggeredByApp) === key)
+      ? scenes.find(s => exeKey(s.triggeredByApp || s.appId) === key)
       : undefined
     const sceneId = match?.id ?? ''
     if (sceneId === (int.sceneId ?? '')) return int
     changed = true
     return { ...int, sceneId }
   })
+  // Repair older templates that predate automatic app linking. Respect
+  // disabled entries, including a pre-existing mapping to Claude desktop.
+  for (const [appExe, appName] of [['codex', 'Codex'], ['chatgpt', 'ChatGPT'], ['claude-cowork', 'Claude Cowork']]) {
+    const scene = scenes.find(s => s.appId === appExe)
+    if (!scene || next.some(i => i.sceneId === scene.id || exeKey(i.appExe) === exeKey(appExe))) continue
+    next.push({ appExe, appName, sceneId: scene.id, enabled: true, autoCreateScene: false })
+    changed = true
+  }
   return changed ? next : null
 }

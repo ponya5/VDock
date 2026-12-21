@@ -1368,11 +1368,6 @@
   .settings-app .preview-screensaver:hover .mini-meter i { animation: none; }
 }
 
-.settings-app .draft-notice {
-  margin: 0; padding: 9px var(--gutter);
-  background: #332b20; color: #ffdda5; font-size: var(--fs-sm);
-  border-bottom: 1px solid #544329; animation: draft-arrive 180ms ease-out;
-}
 .settings-app .grid-steppers { flex-wrap: wrap; justify-content: center; max-width: 100%; }
 .settings-app .seg { flex-wrap: wrap; min-width: 0; max-width: 100%; }
 .settings-app .seg label { min-height: 38px; }

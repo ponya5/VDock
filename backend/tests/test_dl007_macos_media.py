@@ -265,3 +265,42 @@ def test_mic_mute_windows_path_unchanged(mocker):
     system_live_pack.Plugin().execute_action('mic_mute', {'op': 'status'})
     read.assert_called_once()
     darwin.assert_not_called()
+
+
+def test_playing_spotify_does_not_query_music(players, mocker):
+    players['Spotify'] = _fields('playing', 'Heroes')
+    read = mocker.spy(now_playing, '_read_macos_player')
+    _, payload, art = now_playing._fetch_macos(now_playing._EMPTY_TRACK_KEY)
+    assert read.call_count == 1
+    assert payload['source_app'] == 'Spotify'
+    assert art == (b'img', 'image/jpeg')
+
+
+@pytest.mark.parametrize('failure', [
+    RuntimeError('Music: Not authorized (-1743)'),
+    now_playing.subprocess.TimeoutExpired('osascript', 5),
+])
+def test_paused_spotify_survives_music_error(players, mocker, failure):
+    players['Spotify'] = _fields('paused', 'Heroes')
+    spotify = now_playing._read_macos_player(*now_playing._MACOS_PLAYERS[0])
+    mocker.patch.object(now_playing, '_read_macos_player', side_effect=[spotify, failure])
+    _, payload, art = now_playing._fetch_macos(now_playing._EMPTY_TRACK_KEY)
+    assert payload['title'] == 'Heroes' and not payload['playing']
+    assert art == (b'img', 'image/jpeg')
+
+
+def test_music_survives_spotify_denial(players, mocker):
+    players['Music'] = _fields('playing', 'Biko', art='')
+    music = now_playing._read_macos_player(*now_playing._MACOS_PLAYERS[1])
+    mocker.patch.object(now_playing, '_read_macos_player',
+                        side_effect=[RuntimeError('Spotify: denied (-1743)'), music])
+    _, payload, _ = now_playing._fetch_macos(now_playing._EMPTY_TRACK_KEY)
+    assert payload['source_app'] == 'Music' and 'access_denied' not in payload
+
+
+def test_denied_player_is_distinct_from_silence(mocker):
+    mocker.patch.object(now_playing, '_read_macos_player',
+                        side_effect=[RuntimeError('Spotify: denied (-1743)'), None])
+    key, payload, art = now_playing._fetch_macos(now_playing._EMPTY_TRACK_KEY)
+    assert payload['access_denied'] == ['Spotify']
+    assert key != ('', '', '', '', False) and art is None
