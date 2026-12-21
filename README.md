@@ -1,5 +1,3 @@
-# VDock
-
 [![Play the 42-second VDock video showing Claude CLI and Codex on a phone and tablet](docs/assets/vdock-showcase.jpg)](docs/assets/vdock-showcase.mp4)
 
 **[Watch the video · 42 seconds](docs/assets/vdock-showcase.mp4?raw=true)** · [Download VDock](https://github.com/ponya5/VDock/releases/latest) · [Get started](#get-started)
