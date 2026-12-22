@@ -45,12 +45,26 @@
         </div>
       </div>
     </div>
+    <div class="panel-head"><h2>AI agent sound</h2><span class="hint">A chime, plus a vibration on phones that support it.</span></div>
+    <div class="panel-body" data-testid="agent-alert-sound">
+      <div class="row">
+        <div class="row-text">
+          <span class="label">Sound when an agent needs you</span>
+          <p>Plays when an agent needs permission or finishes and waits for your prompt. Works while the deck is open, after you've touched it once.</p>
+        </div>
+        <div class="row-control">
+          <label class="switch"><span class="sr-only">Sound when an agent needs you</span><input v-model="settings.agentAlertSound" type="checkbox" data-action="agent-alert-sound" /><span class="track"></span></label>
+          <button type="button" class="btn sm" data-action="agent-alert-sound-test" @click="playAgentChime('permission')">Test</button>
+        </div>
+      </div>
+    </div>
   </section>
 </template>
 
 <script setup lang="ts">
 import { useSettingsStore, SETTINGS_DEFAULTS } from '@/stores/settings'
 import SettingResetButton from '@/components/SettingResetButton.vue'
+import { playAgentChime } from '@/services/agentAlertSound'
 
 const settings = useSettingsStore()
 

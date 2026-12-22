@@ -110,6 +110,7 @@ export const SETTINGS_DEFAULTS = {
   agentToastIdle: false,
   agentToastPermission: false,
   agentToastWorking: false,
+  agentAlertSound: false,
   autoSceneClaudeInCursor: true,
   mcpEnabled: true,
   tutorialCompleted: false,
@@ -244,6 +245,8 @@ export interface PersistedUserSettings {
   agentToastIdle: boolean
   agentToastPermission: boolean
   agentToastWorking: boolean
+  /** Chime + vibration when an agent needs permission or finishes and waits for you. */
+  agentAlertSound: boolean
   /** DL-159: Cursor in front + a live Claude CLI session → the Claude scene. */
   autoSceneClaudeInCursor: boolean
   /** App->scene links + auto-switch toggle; shared across windows via the server. */
@@ -417,6 +420,7 @@ export const useSettingsStore = defineStore('settings', () => {
   const agentToastIdle = ref(false)
   const agentToastPermission = ref(false)
   const agentToastWorking = ref(false)
+  const agentAlertSound = ref(false)
   const autoSceneClaudeInCursor = ref(true)
   const mcpEnabled = ref(true)
   // Persisted onboarding flag — true once the tour is finished or skipped.
@@ -634,6 +638,7 @@ export const useSettingsStore = defineStore('settings', () => {
       agentToastIdle: agentToastIdle.value,
       agentToastPermission: agentToastPermission.value,
       agentToastWorking: agentToastWorking.value,
+      agentAlertSound: agentAlertSound.value,
       autoSceneClaudeInCursor: autoSceneClaudeInCursor.value,
       appIntegrations: JSON.parse(JSON.stringify(useAppIntegrations().value)),
       autoSceneSwitching: useAutoSceneSwitching().value,
@@ -748,6 +753,7 @@ export const useSettingsStore = defineStore('settings', () => {
     if (settings.agentToastIdle !== undefined) agentToastIdle.value = settings.agentToastIdle
     if (settings.agentToastPermission !== undefined) agentToastPermission.value = settings.agentToastPermission
     if (settings.agentToastWorking !== undefined) agentToastWorking.value = settings.agentToastWorking
+    if (settings.agentAlertSound !== undefined) agentAlertSound.value = settings.agentAlertSound
     if (settings.autoSceneClaudeInCursor !== undefined) autoSceneClaudeInCursor.value = settings.autoSceneClaudeInCursor
     // Only adopt a server list that has content, so a fresh window never wipes
     // links this client still holds locally (they migrate up on the next save).
@@ -889,6 +895,7 @@ export const useSettingsStore = defineStore('settings', () => {
         agentToastIdle: settings.agentToastIdle ?? false,
         agentToastPermission: settings.agentToastPermission ?? false,
         agentToastWorking: settings.agentToastWorking ?? false,
+        agentAlertSound: settings.agentAlertSound ?? false,
         autoSceneClaudeInCursor: settings.autoSceneClaudeInCursor ?? true,
         mcpEnabled: settings.mcpEnabled ?? true,
         tutorialCompleted: settings.tutorialCompleted ?? false,
@@ -1152,9 +1159,11 @@ export const useSettingsStore = defineStore('settings', () => {
     agentToastIdle,
     agentToastPermission,
     agentToastWorking,
+    agentAlertSound,
       agentToastIdle,
       agentToastPermission,
       agentToastWorking,
+      agentAlertSound,
       autoSceneClaudeInCursor,
       mcpEnabled,
       tutorialCompleted,

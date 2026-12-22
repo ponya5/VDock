@@ -1,7 +1,8 @@
 /**
  * DL-165 - toasts for AI agent state changes, each opted into under Settings -> AI agents -> Notifications:
  * idle (finished, waiting for your prompt), needs permission, started working. Independent of the app-level
- * toast level and of the "agent attention" banner. The first snapshot after load is ignored so opening the deck
+ * toast level and of the "agent attention" banner. The same watcher drives the optional agent chime
+ * (services/agentAlertSound.ts). The first snapshot after load is ignored so opening the deck
  * does not replay the state the agents were already in.
  */
 import { watch } from 'vue'
@@ -9,6 +10,7 @@ import { agentStates, type AgentStateEntry } from '@/services/agentState'
 import { sourceLabelFor } from '@/services/agentAlerts'
 import { useSettingsStore } from '@/stores/settings'
 import { useNotificationsStore } from '@/stores/notifications'
+import { chimeForChange, playAgentChime, type ChimeKind } from '@/services/agentAlertSound'
 
 let started = false
 
@@ -35,7 +37,12 @@ export function startAgentToasts(): void {
     const now: Record<string, string> = {}
     for (const [source, state] of entries) now[source] = state
     if (previous !== null && Date.now() >= armedAt) {
+      let chime: ChimeKind | null = null
       for (const [source, state, project] of entries) {
+        if (settings.agentAlertSound) {
+          const kind = chimeForChange(previous[source], state)
+          if (kind === 'permission' || (kind && !chime)) chime = kind
+        }
         const change = describeAgentChange(previous[source], state, settings)
         if (!change) continue
         const name = sourceLabelFor(source)
@@ -48,6 +55,8 @@ export function startAgentToasts(): void {
           agent: true,
         })
       }
+      // One chime per batch, permission wins, so several agents changing together don't stack sounds.
+      if (chime) playAgentChime(chime)
     }
     previous = now
   }, { deep: true, immediate: true })

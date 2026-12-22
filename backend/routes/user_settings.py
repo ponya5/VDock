@@ -56,6 +56,7 @@ ALLOWED_USER_SETTING_KEYS = {
     'agentToastIdle',
     'agentToastPermission',
     'agentToastWorking',
+    'agentAlertSound',
     'screensaverWeatherSize',
     'newsFeeds',
     'sportsFeeds',

@@ -49,6 +49,7 @@ FULL_SETTINGS_PAYLOAD = {
     'agentToastIdle': True,
     'agentToastPermission': True,
     'agentToastWorking': True,
+    'agentAlertSound': True,
     'screensaverWeatherSize': 1.0,
     'newsApiKey': '',
     'newsFeeds': '',
