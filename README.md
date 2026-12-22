@@ -1,6 +1,6 @@
-[![Play the 42-second VDock video showing Claude CLI and Codex on a phone and tablet](docs/assets/vdock-showcase.jpg)](docs/assets/vdock-showcase.mp4)
+[![Play the 42-second VDock video showing Claude CLI and Codex on a phone and tablet](docs/assets/vdock-showcase.jpg)](https://github.com/ponya5/VDock/releases/download/v4.0.0/vdock-showcase.mp4)
 
-**[Watch the video · 42 seconds](docs/assets/vdock-showcase.mp4?raw=true)** · [Download VDock](https://github.com/ponya5/VDock/releases/latest) · [Get started](#get-started)
+**[Watch the video · 42 seconds](https://github.com/ponya5/VDock/releases/download/v4.0.0/vdock-showcase.mp4)** · [Download VDock](https://github.com/ponya5/VDock/releases/latest) · [Get started](#get-started)
 
 **Keep your editor full screen. Run your agents from the screen beside it.**
 
