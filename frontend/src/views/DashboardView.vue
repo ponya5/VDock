@@ -321,7 +321,6 @@ import { openStandaloneSettings } from '@/utils/openStandaloneSettings'
 import { backgroundClassFor, backgroundStyleFor } from '@/utils/backgroundStyle'
 import { appBackgroundForScene } from '@/data/appBackgrounds'
 import { loadProfileMaps, sceneAppProfile } from '@/services/appDetection'
-import { agentStateEntry } from '@/services/agentState'
 import { useAppIntegrations } from '@/composables/useAppIntegrations'
 import { useButtonActions } from '@/composables/useButtonActions'
 import { useWidgetPolling } from '@/composables/useWidgetPolling'
@@ -332,7 +331,7 @@ import { confirmDialog } from '@/composables/useConfirm'
 import { useSceneBackground } from '@/composables/useSceneBackground'
 import { useMobileViewport } from '@/utils/mobileViewport'
 import { useDeviceClass } from '@/composables/useDeviceClass'
-import { useWakeOnPermission } from '@/composables/useWakeOnPermission'
+import { useAgentWake } from '@/composables/useAgentWake'
 import { dashboardLayout } from '@/utils/dashboardLayout'
 import { startKeepAwake } from '@/services/keepAwake'
 import { loadInitialProfile } from '@/services/initialProfile'
@@ -884,7 +883,10 @@ watch(layoutClass, (cls) => {
   for (const name of HTML_DEVICE_CLASSES) root.toggle(`device-${name}`, cls === name)
 }, { immediate: true })
 
-useWakeOnPermission(() => dismissScreensaver())
+useAgentWake(() => {
+  // Every connected deck receives agent events. Avoid a second wake relay.
+  if (!screensaverLayoutEdit.value) dismissScreensaver(true)
+})
 
 // DL-147: a phone/tablet deck in fullscreen or installed keeps its screen on.
 const stopKeepAwake = startKeepAwake()
@@ -925,17 +927,6 @@ const showsAgentGroups = computed(() =>
   isAgentCodingScene.value && !isEditMode.value && agentView.mode.value === 'groups' && agentGroups.value.length >= 2
 )
 
-// A reply or permission prompt reaching the phone console is what the user
-// is waiting for, so it wakes the screen like a touch would.
-const mobileConsoleConversationKey = computed(() => {
-  const scene = currentScene.value
-  if (!showsMobileAgentConsole.value || !scene) return null
-  const entry = agentStateEntry(sceneAppProfile(scene, appIntegrations.value)?.status_source)
-  return entry ? [entry.state, entry.prompt, entry.reply].join('\u0000') : null
-})
-watch(mobileConsoleConversationKey, (conversationKey) => {
-  if (conversationKey) dismissScreensaver()
-})
 // The scene slot resolves to the user's explicit override first; absent that,
 // an app-associated scene falls back to its bundled app wallpaper.
 const { preset: deviceBackground } = useSceneBackground()

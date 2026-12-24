@@ -216,21 +216,37 @@ describe('MobileAgentConsole', () => {
     expect(wrapper.find('.mac-shortcut.highlighted').text()).toBe('Open Claude')
   })
 
-  it('deduplicates snapshots, shows the newest activity and leaves shortcuts on an approval', async () => {
+  it('keeps shortcuts visible through approval and stores deduplicated updates in history', async () => {
     sessionState.currentState.value = 'working'
     sessionState.stateEntry.value = { message: 'Checking the layout', ts: 100 }
     const wrapper = mountConsole()
     sessionState.stateEntry.value = { message: 'Checking the layout', ts: 101 }
     await flushPromises()
-    expect(wrapper.findAll('.focus-activity .focus-entry')).toHaveLength(1)
-    await wrapper.find('.focus-tools button[aria-label]').trigger('click')
+    expect(wrapper.find('.focus-activity').exists()).toBe(false)
+    expect(wrapper.find('.mac-side .activity-trigger').exists()).toBe(true)
+    expect(wrapper.findAll('.mac-side .focus-entry')).toHaveLength(1)
     sessionState.currentState.value = 'permission'
     sessionState.stateEntry.value = { message: 'Run tests?', ts: 102 }
     await flushPromises()
-    expect(wrapper.find('.mac-main').attributes('style')).toContain('display: none')
+    expect(wrapper.get('.mac-main').isVisible()).toBe(true)
     expect(wrapper.find('.asb-word').text()).toBe('Needs approval')
-    expect(wrapper.findAll('.focus-activity .focus-entry strong').map(el => el.text()))
+    expect(wrapper.findAll('.mac-side .focus-entry span').map(el => el.text()))
       .toEqual(['Run tests?', 'Checking the layout'])
+  })
+
+  it('opens Grok Build directly on shortcuts with session actions pinned', () => {
+    sessionState.profile.value = { id: 'cursor', label: 'Grok Build', status_source: 'cursor' }
+    sessionState.currentState.value = 'working'
+    const buttons = ['Submit', 'Cursor Chat', 'Accept Diff', 'Command Palette'].map(label =>
+      makeButton(label, label, 'hotkey'))
+    const wrapper = mountConsole({ ...RICH_SCENE, id: 'grok', name: 'Grok Build',
+      pages: [{ ...RICH_SCENE.pages[0], buttons }] })
+    expect(wrapper.findAll('[data-category]').map(el => el.attributes('data-category')))
+      .toEqual(['session', 'prompts', 'review', 'tools'])
+    expect(wrapper.get('.mac-shortcuts').isVisible()).toBe(true)
+    expect(wrapper.get('.focus-primary').isVisible()).toBe(true)
+    expect(wrapper.find('.focus-controls .focus-activity').exists()).toBe(false)
+    expect(wrapper.find('.focus-controls .history-panel[aria-label="Recent activity"]').exists()).toBe(false)
   })
 
   it('runs a state action and a shortcut', async () => {
@@ -238,10 +254,7 @@ describe('MobileAgentConsole', () => {
     const wrapper = mountConsole()
     await wrapper.find('.mac-action.primary').trigger('click')
     expect(runAction).toHaveBeenCalledWith(expect.objectContaining({ id: 'cc_submit' }))
-    expect(wrapper.find('.mac-main').attributes('style')).toContain('display: none')
-    await wrapper.find('.focus-tools button[aria-label]').trigger('click')
-    expect(wrapper.find('.mac-main').attributes('style') ?? '').not.toContain('display: none')
-    expect(wrapper.find('.focus-back').exists()).toBe(true)
+    expect(wrapper.get('.mac-main').isVisible()).toBe(true)
     await wrapper.findAll('.mac-shortcut')[1].trigger('click')
     await flushPromises()
     expect(executeButtonAction).toHaveBeenCalledWith(expect.objectContaining({ id: 'review' }))
@@ -249,12 +262,32 @@ describe('MobileAgentConsole', () => {
 
   // --- DL-166: Groups / All ------------------------------------------------
 
+  it('keeps Edit beside the view controls and edits the selection without running actions', async () => {
+    const wrapper = mountConsole({ ...RICH_SCENE, id: 'toolbar-test' })
+    await wrapper.get('.mac-nav [data-mode="favorites"]').trigger('click')
+    const dialog = wrapper.get('dialog[aria-labelledby="favorites-title"]').element as HTMLDialogElement
+    dialog.showModal = () => { dialog.open = true }
+    dialog.close = () => { dialog.open = false }
+    await wrapper.get('.mac-nav [aria-label="Edit favorites"]').trigger('click')
+    expect(dialog.open).toBe(true)
+    await wrapper.get('[aria-label="Move Interrupt up"]').trigger('click')
+    await wrapper.get('[aria-label="Remove Compact"]').trigger('click')
+    expect(wrapper.find('[aria-label="Add Compact"]').exists()).toBe(true)
+    await wrapper.get('.commit .save').trigger('click')
+    expect(dialog.open).toBe(false)
+    expect(wrapper.get('.mac-shortcut').text()).toBe('Interrupt')
+    expect(wrapper.get('.mac-shortcuts').text()).not.toContain('Compact')
+    expect(executeButtonAction).not.toHaveBeenCalled()
+    await wrapper.get('.mac-nav [data-mode="all"]').trigger('click')
+    expect(wrapper.get('.mac-shortcuts').text()).toContain('Compact')
+  })
+
   it('groups mode shows the chips and only the selected group tiles', async () => {
     const wrapper = mountConsole(RICH_SCENE)
     const chips = wrapper.findAll('.agent-cat-chips [role="tab"]')
     expect(chips.map(c => c.attributes('data-category'))).toEqual(['session', 'control', 'context', 'links'])
     expect(wrapper.findAll('.mac-shortcut').map(n => n.text())).toEqual(['Open Claude', 'Interrupt'])
-    expect(wrapper.find('.mac-links').exists()).toBe(false)
+    expect(wrapper.find('.mac-link').exists()).toBe(false)
 
     await wrapper.find('[data-category="context"]').trigger('click')
     expect(wrapper.findAll('.mac-shortcut').map(n => n.text())).toEqual(['New Session', 'Compact'])
@@ -267,22 +300,23 @@ describe('MobileAgentConsole', () => {
     expect(wrapper.findAll('.mac-link').map(n => n.text())).toEqual(['Docs'])
   })
 
-  it('switching to All restores every tile and the links strip, and back to Groups restores the category', async () => {
+  it('switching to All restores every tile and the links, and back to Groups restores the category', async () => {
     const wrapper = mountConsole(RICH_SCENE)
     await wrapper.find('[data-category="context"]').trigger('click')
     await wrapper.find('[data-testid="agent-view-toggle"] [data-mode="all"]').trigger('click')
     expect(wrapper.find('.agent-cat-chips').exists()).toBe(false)
     expect(wrapper.findAll('.mac-shortcut').map(n => n.text())).toEqual(['Open Claude', 'Interrupt', 'Mode', 'New Session', 'Compact'])
-    expect(wrapper.findAll('.mac-links .mac-link').map(n => n.text())).toEqual(['Docs'])
+    expect(wrapper.findAll('.mac-shortcuts .mac-link').map(n => n.text())).toEqual(['Docs'])
 
     await wrapper.find('[data-testid="agent-view-toggle"] [data-mode="groups"]').trigger('click')
     expect(wrapper.find('[data-category="context"]').attributes('aria-selected')).toBe('true')
     expect(wrapper.findAll('.mac-shortcut').map(n => n.text())).toEqual(['New Session', 'Compact'])
   })
 
-  it('hides the toggle and chips when the scene has fewer than two categories', () => {
+  it('keeps Favorites and All without Groups when the scene has fewer than two categories', () => {
     const wrapper = mountConsole(CLAUDE_SCENE)
-    expect(wrapper.find('[data-testid="agent-view-toggle"]').exists()).toBe(false)
+    expect(wrapper.find('[data-mode="groups"]').exists()).toBe(false)
+    expect(wrapper.find('[data-mode="favorites"]').exists()).toBe(true)
     expect(wrapper.find('.agent-cat-chips').exists()).toBe(false)
   })
 

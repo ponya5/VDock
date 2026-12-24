@@ -49,7 +49,7 @@ vi.mock('@/composables/useVdockRefresh', () => ({ refreshVdock: vi.fn() }))
 
 import MobileDeckChrome from '@/components/MobileDeckChrome.vue'
 import { useNeedsYouCount } from '@/composables/useNeedsYouCount'
-import { useWakeOnPermission } from '@/composables/useWakeOnPermission'
+import { useAgentWake } from '@/composables/useAgentWake'
 import { initAgentState } from '@/services/agentState'
 import { dismissAgentWaiting } from '@/services/agentWaiting'
 import { useDevicePrefs } from '@/services/devicePrefs'
@@ -209,41 +209,34 @@ describe('phone overflow menu', () => {
   })
 })
 
-describe('wake the screensaver on a permission prompt', () => {
+describe('wake the screensaver on agent events', () => {
   function mountWake(wake: () => void) {
-    const wrapper = mount(defineComponent({ setup() { useWakeOnPermission(wake); return () => null } }))
+    const wrapper = mount(defineComponent({ setup() { useAgentWake(wake); return () => null } }))
     mounted.push(wrapper)
     return wrapper
   }
 
-  it('wakes on phone and tablet classes', async () => {
-    for (const cls of ['phone', 'tablet'] as const) {
-      pushStates({})
-      deviceClass.value = cls
-      const wake = vi.fn()
-      mountWake(wake)
-      pushStates({ claude: entry('claude', 'permission', { ts: 5 }) })
-      await nextTick()
-      expect(wake).toHaveBeenCalledTimes(1)
-    }
-  })
-
-  it('does nothing on desktop or the panel (unchanged)', async () => {
-    for (const cls of ['desktop', 'panel'] as const) {
-      pushStates({})
-      deviceClass.value = cls
-      const wake = vi.fn()
-      mountWake(wake)
-      pushStates({ claude: entry('claude', 'permission', { ts: 5 }) })
-      await nextTick()
-      expect(wake).not.toHaveBeenCalled()
-    }
-  })
-
-  it('ignores states that are not a permission prompt', async () => {
+  it.each(['phone', 'tablet', 'desktop', 'panel'] as const)('wakes %s on new events only', async cls => {
+    deviceClass.value = cls
     const wake = vi.fn()
     mountWake(wake)
-    pushStates({ claude: entry('claude', 'ready') })
+    for (const [state, ts] of [['working', 1], ['working', 2], ['permission', 3], ['ready', 4]] as const) {
+      pushStates({ codex: entry('codex', state, { ts }) })
+      await nextTick()
+      pushStates({ codex: entry('codex', state, { ts }) })
+      await nextTick()
+    }
+    pushStates({})
+    await nextTick()
+    pushStates({ codex: entry('codex', 'working', { ts: 2 }) })
+    await nextTick()
+    expect(wake).toHaveBeenCalledTimes(4)
+  })
+
+  it('ignores an unprompted idle session', async () => {
+    const wake = vi.fn()
+    mountWake(wake)
+    pushStates({ claude: entry('claude', 'ready', { prompted: false }) })
     await nextTick()
     expect(wake).not.toHaveBeenCalled()
   })
