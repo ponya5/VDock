@@ -87,6 +87,7 @@ KNOWN_LARGE = {
     'docs/assets/vdock-readme.gif',
     'docs/assets/vdock-hero.mp4',
     'docs/assets/vdock-readme.mp4',
+    'docs/assets/vdock-showcase.mp4',
     'docs/assets/vdock2-intro.gif',
     'docs/assets/vdock2-intro.mp4',
     'docs/assets/vdock2-tour.gif',
